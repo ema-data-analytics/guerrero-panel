@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021630';
+var EMA_BUILD = '202612021640';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6581,7 +6581,8 @@ function ccResHtml(key) {
     '<div style="flex:1;min-width:240px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar ' + C.quien + '</div><input id="cc-rq-' + key + '" class="fi" style="width:100%" autocomplete="off" placeholder="Nombre o CUIT" value="' + ccEsc(S.rq) + '" oninput="CC_[\'' + key + '\'].rq=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mostrar</div><select class="fs" id="cc-rfil-' + key + '" onchange="CC_[\'' + key + '\'].rfil=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')">' +
       '<option value="SALDO"' + (S.rfil === 'SALDO' ? ' selected' : '') + '>Con saldo</option><option value="TODOS"' + (S.rfil === 'TODOS' ? ' selected' : '') + '>Todos con movimientos</option></select></div>' +
-    '<div style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-p" onclick="ccResImprimir(\'' + key + '\')" title="Imprime o guarda en PDF el resumen completo del filtro"><i class="fas fa-print"></i> Imprimir / PDF</button>' +
+    '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-p" onclick="ccResDetalle(\'' + key + '\')" title="La cuenta completa de cada ' + C.quien + ' de la lista: todos sus movimientos por fecha con saldo acumulado"><i class="fas fa-print"></i> Imprimir con detalle</button>' +
+    '<button class="btn btn-s" onclick="ccResImprimir(\'' + key + '\')" title="Una línea por ' + C.quien + ' con su saldo"><i class="fas fa-print"></i> Imprimir solo saldos</button>' +
     '<button class="btn btn-s" onclick="ccResExcel(\'' + key + '\')"><i class="fas fa-file-excel"></i> Excel</button></div></div>' +
     '<div class="fbar" id="cc-rnav1-' + key + '" style="padding:6px 12px"></div>' +
     '<div class="tw" data-noimp="1"><table><thead><tr><th>' + C.Quien + '</th><th>CUIT</th><th class="tr">Comprobantes</th><th class="tr">Saldo</th><th>Estado</th><th></th></tr></thead><tbody id="cc-rbody-' + key + '"></tbody></table></div>' +
@@ -6596,7 +6597,7 @@ function ccResTabla(key) {
       return '<tr><td style="font-weight:600">' + ccEsc(C.nom(e)) + '</td><td class="mono" style="font-size:12px">' + ccEsc(C.cuit(e) || '—') + '</td><td class="tr">' + S.nMov[id] + '</td>' +
         '<td class="mono tr ' + (s > 0 ? 'tred' : 'tgreen') + '" style="font-weight:700;white-space:nowrap">' + fmt(Math.abs(s)) + '</td>' +
         '<td>' + (s > 0.005 ? '<span class="badge b-red" style="font-size:9px">' + C.txtSaldoPos + '</span>' : (s < -0.005 ? '<span class="badge b-green" style="font-size:9px">' + C.txtSaldoNeg + '</span>' : '<span class="badge b-gray" style="font-size:9px">AL DÍA</span>')) + '</td>' +
-        '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="ccVerMov(\'' + key + '\',\'' + id + '\')"><i class="fas fa-list"></i> Ver movimientos</button></td></tr>'; }).join('')
+        '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="ccVerMov(\'' + key + '\',\'' + id + '\')"><i class="fas fa-list"></i> Ver movimientos</button> <button class="btn btn-xs btn-s" onclick="ccResEstado(\'' + key + '\',\'' + id + '\')"><i class="fas fa-print"></i> Estado de cuenta</button></td></tr>'; }).join('')
     : '<tr><td colspan="6" class="tc tdim" style="padding:16px">No hay ' + C.quienes + ' que coincidan.</td></tr>';
   var n = ccNav(key, r.length, S.rpag, 'res'); $id('cc-rnav1-' + key).innerHTML = n; $id('cc-rnav2-' + key).innerHTML = n;
 }
@@ -6609,8 +6610,10 @@ function ccFiltrarRes(key) {
 }
 function ccPeriodoTxt_(S) { return (S.desde || S.hasta) ? 'Del ' + (S.desde ? S.desde.split('-').reverse().join('/') : 'inicio') + ' al ' + (S.hasta ? S.hasta.split('-').reverse().join('/') : 'hoy') : 'Todos los movimientos'; }
 // 02/12/2026 (Anibal): la impresión sale agrupada por cliente/proveedor (alfabético) y dentro de cada uno sus movimientos por fecha, con saldo acumulado y subtotal
-function ccGrupos_(key) {
-  var C = CC_CFG[key], S = CC_[key], fil = ccFiltrarMov(key), g = {}, dMs = S.desde ? new Date(S.desde + 'T00:00:00-03:00').getTime() : 0;
+function ccGrupos_(key, ids) {
+  var C = CC_CFG[key], S = CC_[key], g = {}, dMs = ids ? 0 : (S.desde ? new Date(S.desde + 'T00:00:00-03:00').getTime() : 0), set = {};
+  if (ids) ids.forEach(function(i) { set[String(i)] = 1; });
+  var fil = ids ? S.movs.filter(function(m) { return set[String(m[C.idEnt])]; }) : ccFiltrarMov(key);
   fil.forEach(function(m) { var k = String(m[C.idEnt]); (g[k] = g[k] || []).push(m); });
   return Object.keys(g).map(function(k) {
     var ms = g[k].sort(function(a, b) { return ((Number(a.FECHA) || 0) - (Number(b.FECHA) || 0)) || ((parseFloat(a[C.idMov]) || 0) - (parseFloat(b[C.idMov]) || 0)); });
@@ -6622,21 +6625,31 @@ function ccGrupos_(key) {
   }).sort(function(a, b) { return a.nom.localeCompare(b.nom); });
 }
 function ccSaldoTxt_(C, s) { return s > 0.005 ? C.txtSaldoPos : (s < -0.005 ? C.txtSaldoNeg : 'AL DÍA'); }
-function ccImprimir(key) {
+function ccImprimir(key, ids, subT) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
-  if (S.ent) { if (key === 'ctp') ctpEstadoCuenta(S.ent); else ctcEstadoCuenta(S.ent); return; }
-  var gr = ccGrupos_(key); if (!gr.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
+  if (S.ent && !ids) { if (key === 'ctp') ctpEstadoCuenta(S.ent); else ctcEstadoCuenta(S.ent); return; }
+  var gr = ccGrupos_(key, ids); if (!gr.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
   var tD = 0, tH = 0, tS = 0, nMov = 0, h = '';
   gr.forEach(function(g) { tD += g.debe; tH += g.haber; tS += g.saldo; nMov += g.filas.length;
     h += '<div style="break-inside:avoid-page;page-break-inside:auto;margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding:2px 0;margin-bottom:4px"><b style="font-size:13px">' + ccEsc(g.nom) + '</b><span style="font-size:11px">CUIT ' + ccEsc(g.cuit || '—') + ' · ' + g.filas.length + ' movimiento' + (g.filas.length === 1 ? '' : 's') + '</span></div>' +
       '<table class="det"><thead><tr><th style="width:10%">Fecha</th><th style="width:27%">Comprobante</th><th style="width:15%">Número</th><th class="n" style="width:16%">Debe</th><th class="n" style="width:16%">Haber</th><th class="n" style="width:16%">Saldo</th></tr></thead><tbody>' +
-      (S.desde ? '<tr><td></td><td colspan="4"><i>Saldo anterior al ' + S.desde.split('-').reverse().join('/') + '</i></td><td class="n"><b>' + fmt(g.ant) + '</b></td></tr>' : '') +
+      (S.desde && !ids ? '<tr><td></td><td colspan="4"><i>Saldo anterior al ' + S.desde.split('-').reverse().join('/') + '</i></td><td class="n"><b>' + fmt(g.ant) + '</b></td></tr>' : '') +
       g.filas.map(function(f) { return '<tr><td>' + fmtD(f.m.FECHA) + '</td><td>' + ccEsc(ccConc(f.m)) + '</td><td>' + ccEsc(f.m.NRO_COMP || '') + '</td><td class="n">' + (f.sg > 0 ? fmt(f.imp) : '') + '</td><td class="n">' + (f.sg < 0 ? fmt(f.imp) : '') + '</td><td class="n">' + fmt(f.saldo) + '</td></tr>'; }).join('') +
       '<tr class="tot"><td colspan="3"><b>Saldo ' + ccEsc(g.nom) + ' · ' + ccSaldoTxt_(C, g.saldo) + '</b></td><td class="n"><b>' + fmt(g.debe) + '</b></td><td class="n"><b>' + fmt(g.haber) + '</b></td><td class="n"><b>' + fmt(g.saldo) + '</b></td></tr></tbody></table></div>'; });
-  h = pcEncImp('CUENTA CORRIENTE DE ' + C.quienes.toUpperCase(), 'Por ' + C.quien, ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ' · ' + nMov + ' movimientos') + h +
+  h = pcEncImp('CUENTA CORRIENTE DE ' + C.quienes.toUpperCase(), 'Por ' + C.quien, (ids ? (subT || 'Detalle completo') : ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '')) + ' · ' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ' · ' + nMov + ' movimientos') + h +
     '<table class="det" style="margin-top:14px"><tbody><tr class="tot"><td style="width:52%"><b>TOTAL GENERAL (' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ')</b></td><td class="n" style="width:16%"><b>' + fmt(tD) + '</b></td><td class="n" style="width:16%"><b>' + fmt(tH) + '</b></td><td class="n" style="width:16%"><b>' + fmt(Math.round(tS * 100) / 100) + '</b></td></tr></tbody></table>' +
-    '<div class="nota">Cada ' + C.quien + ' con sus movimientos ordenados por fecha. El saldo de la última línea de cada uno es su saldo' + (S.hasta ? ' al ' + S.hasta.split('-').reverse().join('/') : ' actual') + '.</div>';
+    '<div class="nota">Cada ' + C.quien + ' con sus movimientos ordenados por fecha. El saldo de la última línea de cada uno es su saldo' + (S.hasta && !ids ? ' al ' + S.hasta.split('-').reverse().join('/') : ' actual') + '.</div>';
   pcImprimir('Cuenta corriente ' + C.quienes, h, false, 0, true);
+}
+// 02/12/2026 (Anibal): desde el resumen, la cuenta completa (todos los movimientos) de cada uno de la lista, o de uno solo
+function ccResDetalle(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var r = ccFiltrarRes(key); if (!r.length) { toast('No hay ' + C.quienes + ' con estos filtros', 'r2'); return; }
+  ccImprimir(key, r.map(function(e) { return e[C.idEnt]; }), 'Detalle completo · ' + (S.rfil === 'SALDO' ? 'con saldo' : 'todos con movimientos') + (S.rq ? ' · búsqueda: ' + S.rq : ''));
+}
+function ccResEstado(key, id) {
+  var S = CC_[key], d = S.desde, h = S.hasta; S.desde = ''; S.hasta = '';
+  try { if (key === 'ctp') ctpEstadoCuenta(id); else ctcEstadoCuenta(id); } finally { S.desde = d; S.hasta = h; }
 }
 function ccResImprimir(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
