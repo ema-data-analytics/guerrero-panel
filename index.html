@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021820';
+var EMA_BUILD = '202612021830';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -5681,7 +5681,9 @@ function cmbCampos(pre, o) {
   var opt = function(l, sel, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + pcEsc(x.V) + '"' + (String(x.V) === String(sel) ? ' selected' : '') + '>' + pcEsc(x.T) + '</option>'; }).join(''); };
   var c = function(lab, html) { return '<div class="fg"><label class="fl">' + lab + ' *</label>' + html + '</div>'; };
   var h = c('Litros', '<input class="fi" id="' + pre + '-lt" inputmode="decimal" placeholder="Ej.: 380" value="' + pcEsc(v.LITROS || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
-    cpbCampos(pre, { comb: 1, val: v, provs: o.provs }) +
+    c('Total del ticket ($)', '<input class="fi" id="' + pre + '-tt" inputmode="decimal" placeholder="Lo que dice el ticket" oninput="cmbTotal(\'' + pre + '\')" value="' + pcEsc(v.TOTAL || '') + '">') +
+    c('Estación de servicio', '<input class="fi" id="' + pre + '-pn" autocomplete="off"' + (o.provs ? ' list="' + pre + '-dl"' : '') + ' placeholder="Ej.: YPF Ruta 9 Güemes" value="' + pcEsc(v.LUGAR || '') + '">' + (o.provs ? '<datalist id="' + pre + '-dl">' + o.provs.map(function(x) { return '<option value="' + pcEsc(x.T) + '"></option>'; }).join('') + '</datalist>' : '')) +
+    '<div class="fg"><label class="fl">N° del ticket <span class="tdim">(si se lee)</span></label><input class="fi" id="' + pre + '-co" value="' + pcEsc(v.COMPROBANTE && v.COMPROBANTE !== 'Ver foto' ? v.COMPROBANTE : '') + '"></div>' +
     '<div class="fg"><label class="fl">Precio por litro (se calcula)</label><input class="fi" id="' + pre + '-tot" readonly style="font-weight:700;background:#f1f5f9"></div>' +
     c('Km del tablero', '<input class="fi" id="' + pre + '-km" inputmode="numeric" placeholder="' + pcEsc(o.kmPh || 'Km del cuentakilómetros') + '" value="' + pcEsc(v.KM || '') + '">') +
     c('Tipo de combustible', '<select class="fs" id="' + pre + '-tc">' + opt(CMB_TIPOS.map(function(t) { return { V: t, T: t }; }), v.TIPO_COMB || '', '— elegí —') + '</select>') +
@@ -5714,8 +5716,10 @@ async function cmbLeer(pre, o) {
   d.TIPO_COMB = $v(pre + '-tc'); if (!d.TIPO_COMB) { toast('Elegí el tipo de combustible', 'r2'); return null; }
   d.LLENO = $v(pre + '-ll'); if (d.LLENO === '') { toast('Marcá si llenó el tanque o no', 'r2'); return null; }
   d.ID_CHOFER = $v(pre + '-ch'); if (!d.ID_CHOFER) { toast('Elegí el chofer', 'r2'); return null; }
-  var cp = cpbLeer(pre, { comb: 1 }); if (!cp) return null;
-  Object.keys(cp).forEach(function(k) { d[k] = cp[k]; }); d.LUGAR = cp.PROV_NOMBRE; d.COMPROBANTE = cp.NRO; d.PRECIO_LT = Math.round(cp.TOTAL / d.LITROS * 100) / 100;
+  // 02/12/2026: igual que en la app, solo el total del ticket y la foto (el detalle de la factura queda en la foto)
+  d.TOTAL = cmbNum($v(pre + '-tt')); if (!(d.TOTAL > 0)) { toast('Falta el total del ticket', 'r2'); return null; }
+  d.LUGAR = String($v(pre + '-pn')).trim(); if (d.LUGAR.length < 2) { toast('Falta la estación de servicio', 'r2'); return null; }
+  d.TIPO_CPB = 'TICKET'; d.PROV_NOMBRE = d.LUGAR; d.PROV_CUIT = ''; d.COMPROBANTE = String($v(pre + '-co')).trim(); d.PRECIO_LT = Math.round(d.TOTAL / d.LITROS * 100) / 100;
   for (var i = 0; i < CMB_FOTOS.length; i++) { var k = CMB_FOTOS[i][0]; if (!CMB_F[pre + k] && !v['FOTO_' + k]) { toast('Falta la foto: ' + CMB_FOTOS[i][1].replace('📷 ', '').toLowerCase(), 'r2'); return null; } }
   for (var j = 0; j < CMB_FOTOS.length; j++) { var k2 = CMB_FOTOS[j][0];
     if (!CMB_F[pre + k2]) { d['FOTO_' + k2] = v['FOTO_' + k2]; continue; }
