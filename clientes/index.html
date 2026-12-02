@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202611271716';
+var APP_VER = '202612021615';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -365,6 +365,10 @@ function vMecanica() {
 
 // ── Gomería: mapa de la unidad; al tocar una cubierta, su ficha ──
 var GRAV_COL = ['#1f7a3d', '#d39a1a', '#c0281e'];
+// 02/12/2026 (Anibal): igual que en el sistema, el color y el estado salen del dibujo: hasta 3 mm rojo PARA RECAPAR · de 3,01 a 5 mm amarillo EN EL LÍMITE PARA RECAPAR · más de 5 mm verde OK · sin medir gris
+function mmNum(c) { if (!c || c.PROF === '' || c.PROF === null || c.PROF === undefined) return null; var n = Number(String(c.PROF).replace(',', '.')); return isNaN(n) ? null : n; }
+function mmCol(c) { var n = mmNum(c); if (n === null) return '#e5e7eb'; if (n <= 3) return '#f87171'; if (n <= 5) return '#fde047'; return '#86efac'; }
+function mmEst(c) { var n = mmNum(c); if (n === null) return 'SIN MEDIR'; if (n <= 3) return 'PARA RECAPAR'; if (n <= 5) return 'EN EL LÍMITE PARA RECAPAR'; return 'OK'; }
 function vGomeria() {
   cargando('Gomería', 'Tocá una cubierta para ver toda su historia');
   api('gsCLI_Gomeria', { ID_EQUIPO: CL.eq }).then(function(r) {
@@ -376,7 +380,7 @@ function vGomeria() {
       h += '<div class="card"><div class="pad" style="padding-bottom:0"><div class="rowb"><span class="t">' + (k ? 'Enganchado: ' : '') + esc(u.IDENT) + '</span><span class="s">' + esc([u.MARCA, u.MODELO].filter(Boolean).join(' ')) + (u.KM ? ' · ' + nf(u.KM) + ' km' : '') + '</span></div></div>' +
         '<div class="map">' + (u.CFG ? dibujo(u) : '<div class="s">Esta unidad no tiene cargada la configuración de ejes.</div>') + '</div></div>';
     });
-    h += '<div class="leg"><span><i style="background:#1f7a3d"></i>bien</span><span><i style="background:#d39a1a"></i>revisar pronto</span><span><i style="background:#c0281e"></i>cambiar</span><span><i style="background:#f1f5f9;border:1px dashed #94a3b8"></i>vacía</span></div>';
+    h += '<div class="leg"><span><i style="background:#f87171"></i>hasta 3 mm · para recapar</span><span><i style="background:#fde047"></i>3,01 a 5 mm · en el límite</span><span><i style="background:#86efac"></i>más de 5 mm · OK</span><span><i style="background:#e5e7eb"></i>sin medir</span><span><i style="background:#f1f5f9;border:1px dashed #94a3b8"></i>vacía</span></div>';
     h += '<div id="gm-sel"></div></div>';
     $('vista').innerHTML = h;
   }).catch(function(e) { fallo('Gomería', e); });
@@ -401,11 +405,11 @@ function dibujo(u) {
     if (p.AUX) { var ia = aux.indexOf(p); w = th; h = tw; x = cx - (aux.length * (w + 10) - 10) / 2 + ia * (w + 10); y = largo + 22; }
     else { x = xDe(p.X, duales[p.Y]); y = yEje[p.Y - 1] - th / 2; }
     var m = montDe(u, p.ID), c = m && m.C, r = Math.min(w, h) * 0.28;
-    s += '<g style="cursor:pointer" onclick="selCub(' + u.ID + ',' + p.ID + ')"><title>' + esc(p.COD + (c ? ' · ' + c.MARCA : ' · vacía')) + '</title>';
+    s += '<g style="cursor:pointer" onclick="selCub(' + u.ID + ',' + p.ID + ')"><title>' + esc(p.COD + (c ? ' · ' + c.MARCA + ' · ' + mmEst(c) : ' · vacía')) + '</title>';
     if (!c) s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3"/>';
-    else s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="#2b2f34" stroke="' + GRAV_COL[Math.min(2, c.GRAV || 0)] + '" stroke-width="3.5"/>';
+    else s += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + r + '" fill="' + mmCol(c) + '" stroke="#2b2f34" stroke-width="2"/>';
     s += '<text x="' + (x + w / 2) + '" y="' + (y - 3) + '" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5d636b">' + esc(p.COD) + '</text>';
-    if (c && c.PROF !== '' && c.PROF !== undefined) s += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 3) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#fff"' + (p.AUX ? '' : ' transform="rotate(-90 ' + (x + w / 2) + ' ' + (y + h / 2) + ')"') + '>' + esc(String(c.PROF).replace('.', ',')) + ' mm</text>';
+    if (c && c.PROF !== '' && c.PROF !== undefined) s += '<text x="' + (x + w / 2) + '" y="' + (y + h / 2 + 3) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#111"' + (p.AUX ? '' : ' transform="rotate(-90 ' + (x + w / 2) + ' ' + (y + h / 2) + ')"') + '>' + esc(String(c.PROF).replace('.', ',')) + ' mm</text>';
     s += '</g>';
   });
   if (aux.length) s += '<text x="' + mx + '" y="' + (largo + 14) + '" font-size="9" fill="#5d636b" font-weight="700">AUXILIOS</text>';
@@ -422,7 +426,8 @@ function selCub(idEq, idPos) {
     '<div class="s" style="color:var(--fg)">Marca grabada <b>' + esc(c.MARCA) + '</b> · DOT ' + dot(c.DOT) + '</div>' +
     '<div class="s">' + esc([c.MEDIDA, c.FAB].filter(Boolean).join(' · ')) + (c.RECAP ? ' · ' + c.RECAP + (c.RECAP === 1 ? ' recapado' : ' recapados') : ' · sin recapar') + '</div>' +
     '<div class="s">' + (c.PROF !== '' ? 'Dibujo ' + String(c.PROF).replace('.', ',') + ' mm' + (min ? ' (mínimo ' + String(min).replace('.', ',') + ')' : '') : 'Sin medir') + (c.PRES !== '' && c.PRES !== undefined ? ' · ' + esc(c.PRES) + ' psi' : '') + (c.FMED ? ' · medida el ' + fch(c.FMED) : '') + (m.DESDE ? ' · montada el ' + fch(m.DESDE) : '') + '</div>' +
-    (c.AVISO ? '<div class="s" style="color:' + (g === 2 ? 'var(--bad)' : 'var(--warn)') + ';font-weight:600">' + esc(c.AVISO) + '</div>' : (c.EST ? '<div class="s">Estado: ' + esc(c.EST) + '</div>' : '')) +
+    '<div class="s" style="color:var(--fg)">Estado: <b style="background:' + mmCol(c) + ';padding:1px 8px;border-radius:6px">' + mmEst(c) + '</b></div>' +
+    (c.AVISO ? '<div class="s" style="color:' + (g === 2 ? 'var(--bad)' : 'var(--warn)') + ';font-weight:600">' + esc(c.AVISO) + '</div>' : '') +
     '<button class="btn btn-l" style="height:44px;margin-top:4px" onclick="verCubierta(' + c.ID + ')">Ver historia completa ›</button></div>';
   el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -433,7 +438,7 @@ function verCubierta(id) {
     var c = r.C, max = r.RECAP_MAX;
     var h = '<div class="hd"><button class="back" onclick="ir(\'' + vuelve + '\')">‹ Volver</button><div class="lab">MARCA GRABADA</div><div class="mg">' + esc(c.MARCA) + '</div>' +
       '<div class="sub">DOT ' + (c.DOT ? esc(c.DOT) : 'sin cargar') + ' · ' + esc([c.MEDIDA, c.FAB].filter(Boolean).join(' · ')) + '</div></div><div class="body">';
-    h += '<div class="kpis"><div class="kpi"><span>Dibujo</span><b>' + (c.PROF !== '' ? esc(String(c.PROF).replace('.', ',')) + '<span style="font-size:15px"> mm</span>' : '–') + '</b></div>' +
+    h += '<div class="kpis"><div class="kpi"><span>Dibujo</span><b>' + (c.PROF !== '' ? esc(String(c.PROF).replace('.', ',')) + '<span style="font-size:15px"> mm</span>' : '–') + '</b><span style="background:' + mmCol(c) + ';padding:1px 6px;border-radius:6px;font-weight:700;font-size:10.5px">' + mmEst(c) + '</span></div>' +
       '<div class="kpi"><span>Recapados</span><b' + (max !== '' && c.RECAP >= max ? ' style="color:var(--warn)"' : '') + '>' + c.RECAP + (max !== '' ? '<span style="font-size:15px"> de ' + max + '</span>' : '') + '</b></div>' +
       '<div class="kpi"><span>Km recorridos</span><b>' + (nf(r.KM_TOTAL) || '0') + '</b></div></div>';
     if (max !== '' && c.RECAP >= max) h += '<div class="aviso g1" style="cursor:default"><i class="dot"></i><span>Esta cubierta ya llegó al máximo de recapados para su casco.</span></div>';

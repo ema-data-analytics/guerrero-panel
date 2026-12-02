@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021605';
+var EMA_BUILD = '202612021615';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6555,14 +6555,16 @@ function ccMovTabla(key) {
         (key === 'ctp' && s > 0.005 ? '<button class="btn btn-sm btn-p" onclick="ctpPagar(\'' + S.ent + '\')"><i class="fas fa-dollar-sign"></i> Pagar</button>' : '') + '</div></div>';
     } else fic.innerHTML = '';
   }
-  $id('cc-th-' + key).innerHTML = '<tr><th>Fecha</th>' + (S.ent ? '' : '<th>' + C.Quien + '</th>') + '<th>Comprobante</th><th>Número</th><th class="tr">' + C.txtMas + '</th><th class="tr">' + C.txtMenos + '</th>' + (S.ent ? '<th class="tr">Saldo</th>' : '') + '</tr>';
+  $id('cc-th-' + key).innerHTML = '<tr><th>Fecha</th>' + (S.ent ? '' : '<th>' + C.Quien + '</th>') + '<th>Comprobante</th><th>Número</th><th class="tr">' + C.txtMas + '</th><th class="tr">' + C.txtMenos + '</th>' + (S.ent ? '<th class="tr">Saldo</th>' : '') + '<th>Comprobante</th></tr>';
   var pagRows = fil.slice(S.pag * CC_POR_PAG, (S.pag + 1) * CC_POR_PAG), nc = S.ent ? 6 : 6;
   tb.innerHTML = pagRows.length ? pagRows.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0;
       return '<tr><td class="mono" style="font-size:12px;white-space:nowrap">' + fmtD(m.FECHA) + '</td>' + (S.ent ? '' : '<td style="font-size:12px"><a href="javascript:void(0)" onclick="ccElegir(\'' + key + '\',\'' + m[C.idEnt] + '\')">' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</a></td>') +
         '<td style="font-size:12px">' + ccEsc(ccConc(m)) + '</td><td class="mono" style="font-size:11.5px;white-space:nowrap">' + ccEsc(m.NRO_COMP || '—') + '</td>' +
         '<td class="mono tr" style="white-space:nowrap">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="mono tr tgreen" style="white-space:nowrap">' + (sg < 0 ? fmt(imp) : '') + '</td>' +
-        (S.ent ? '<td class="mono tr" style="font-weight:700;white-space:nowrap">' + fmt(acum[m[C.idMov]] || 0) + '</td>' : '') + '</tr>'; }).join('')
-    : '<tr><td colspan="7" class="tc tdim" style="padding:16px">Sin movimientos con estos filtros.</td></tr>';
+        (S.ent ? '<td class="mono tr" style="font-weight:700;white-space:nowrap">' + fmt(acum[m[C.idMov]] || 0) + '</td>' : '') +
+        '<td style="white-space:nowrap">' + (m.ID_COMPROBANTE ? '<button class="btn btn-xs btn-info" title="Ver el comprobante" onclick="ccComp(\'' + key + '\',\'' + m[C.idMov] + '\',0)"><i class="fas fa-eye"></i> Ver</button> ' +
+          '<button class="btn btn-xs btn-s" title="Imprimir o guardar en PDF el comprobante" onclick="ccComp(\'' + key + '\',\'' + m[C.idMov] + '\',1)"><i class="fas fa-print"></i> Imprimir</button>' : '') + '</td></tr>'; }).join('')
+    : '<tr><td colspan="8" class="tc tdim" style="padding:16px">Sin movimientos con estos filtros.</td></tr>';
   var n1 = ccNav(key, fil.length, S.pag, 'mov'); $id('cc-nav1-' + key).innerHTML = n1; $id('cc-nav2-' + key).innerHTML = n1;
 }
 
@@ -6606,18 +6608,35 @@ function ccFiltrarRes(key) {
     .sort(function(a, b) { return (S.sal[String(b[C.idEnt])] || 0) - (S.sal[String(a[C.idEnt])] || 0); });
 }
 function ccPeriodoTxt_(S) { return (S.desde || S.hasta) ? 'Del ' + (S.desde ? S.desde.split('-').reverse().join('/') : 'inicio') + ' al ' + (S.hasta ? S.hasta.split('-').reverse().join('/') : 'hoy') : 'Todos los movimientos'; }
+// 02/12/2026 (Anibal): la impresión sale agrupada por cliente/proveedor (alfabético) y dentro de cada uno sus movimientos por fecha, con saldo acumulado y subtotal
+function ccGrupos_(key) {
+  var C = CC_CFG[key], S = CC_[key], fil = ccFiltrarMov(key), g = {}, dMs = S.desde ? new Date(S.desde + 'T00:00:00-03:00').getTime() : 0;
+  fil.forEach(function(m) { var k = String(m[C.idEnt]); (g[k] = g[k] || []).push(m); });
+  return Object.keys(g).map(function(k) {
+    var ms = g[k].sort(function(a, b) { return ((Number(a.FECHA) || 0) - (Number(b.FECHA) || 0)) || ((parseFloat(a[C.idMov]) || 0) - (parseFloat(b[C.idMov]) || 0)); });
+    var ant = 0; if (dMs) S.movs.forEach(function(m) { if (String(m[C.idEnt]) === k && (Number(m.FECHA) || 0) < dMs) ant += C.signo(m) * (parseFloat(m.IMPORTE) || 0); });
+    ant = Math.round(ant * 100) / 100;
+    var s = ant, debe = 0, haber = 0, filas = ms.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0; s = Math.round((s + sg * imp) * 100) / 100; if (sg > 0) debe += imp; else haber += imp; return { m: m, sg: sg, imp: imp, saldo: s }; });
+    var e = S.em[k] || {};
+    return { id: k, nom: ccNomDe(key, k), cuit: C.cuit(e) || '', ant: ant, filas: filas, debe: Math.round(debe * 100) / 100, haber: Math.round(haber * 100) / 100, saldo: s };
+  }).sort(function(a, b) { return a.nom.localeCompare(b.nom); });
+}
+function ccSaldoTxt_(C, s) { return s > 0.005 ? C.txtSaldoPos : (s < -0.005 ? C.txtSaldoNeg : 'AL DÍA'); }
 function ccImprimir(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
   if (S.ent) { if (key === 'ctp') ctpEstadoCuenta(S.ent); else ctcEstadoCuenta(S.ent); return; }
-  var fil = ccFiltrarMov(key).slice().reverse(); if (!fil.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
-  var debe = 0, haber = 0;
-  var filas = fil.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0; if (sg > 0) debe += imp; else haber += imp;
-    return '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</td><td>' + ccEsc(ccConc(m)) + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td></tr>'; }).join('');
-  var h = pcEncImp('MOVIMIENTOS DE CUENTA CORRIENTE', C.quienes.toUpperCase(), ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + fil.length + ' movimientos') +
-    '<table class="det"><thead><tr><th style="width:10%">Fecha</th><th style="width:30%">' + C.Quien + '</th><th style="width:22%">Comprobante</th><th style="width:14%">Número</th><th class="n" style="width:12%">Debe</th><th class="n" style="width:12%">Haber</th></tr></thead><tbody>' + filas +
-    '<tr class="tot"><td colspan="4"><b>Totales</b></td><td class="n"><b>' + fmt(debe) + '</b></td><td class="n"><b>' + fmt(haber) + '</b></td></tr></tbody></table>' +
-    '<div class="nota">Para ver el saldo de uno solo, elegí el ' + C.quien + ' arriba y tocá «Imprimir / PDF»: sale su estado de cuenta.</div>';
-  pcImprimir('Movimientos cta cte ' + C.quienes, h, true, 0, true);
+  var gr = ccGrupos_(key); if (!gr.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
+  var tD = 0, tH = 0, tS = 0, nMov = 0, h = '';
+  gr.forEach(function(g) { tD += g.debe; tH += g.haber; tS += g.saldo; nMov += g.filas.length;
+    h += '<div style="break-inside:avoid-page;page-break-inside:auto;margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding:2px 0;margin-bottom:4px"><b style="font-size:13px">' + ccEsc(g.nom) + '</b><span style="font-size:11px">CUIT ' + ccEsc(g.cuit || '—') + ' · ' + g.filas.length + ' movimiento' + (g.filas.length === 1 ? '' : 's') + '</span></div>' +
+      '<table class="det"><thead><tr><th style="width:11%">Fecha</th><th style="width:31%">Comprobante</th><th style="width:16%">Número</th><th class="n" style="width:14%">Debe</th><th class="n" style="width:14%">Haber</th><th class="n" style="width:14%">Saldo</th></tr></thead><tbody>' +
+      (S.desde ? '<tr><td></td><td colspan="4"><i>Saldo anterior al ' + S.desde.split('-').reverse().join('/') + '</i></td><td class="n"><b>' + fmt(g.ant) + '</b></td></tr>' : '') +
+      g.filas.map(function(f) { return '<tr><td>' + fmtD(f.m.FECHA) + '</td><td>' + ccEsc(ccConc(f.m)) + '</td><td>' + ccEsc(f.m.NRO_COMP || '') + '</td><td class="n">' + (f.sg > 0 ? fmt(f.imp) : '') + '</td><td class="n">' + (f.sg < 0 ? fmt(f.imp) : '') + '</td><td class="n">' + fmt(f.saldo) + '</td></tr>'; }).join('') +
+      '<tr class="tot"><td colspan="3"><b>Saldo ' + ccEsc(g.nom) + ' · ' + ccSaldoTxt_(C, g.saldo) + '</b></td><td class="n"><b>' + fmt(g.debe) + '</b></td><td class="n"><b>' + fmt(g.haber) + '</b></td><td class="n"><b>' + fmt(g.saldo) + '</b></td></tr></tbody></table></div>'; });
+  h = pcEncImp('CUENTA CORRIENTE DE ' + C.quienes.toUpperCase(), 'Por ' + C.quien, ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ' · ' + nMov + ' movimientos') + h +
+    '<table class="det" style="margin-top:14px"><tbody><tr class="tot"><td style="width:58%"><b>TOTAL GENERAL (' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ')</b></td><td class="n" style="width:14%"><b>' + fmt(tD) + '</b></td><td class="n" style="width:14%"><b>' + fmt(tH) + '</b></td><td class="n" style="width:14%"><b>' + fmt(Math.round(tS * 100) / 100) + '</b></td></tr></tbody></table>' +
+    '<div class="nota">Cada ' + C.quien + ' con sus movimientos ordenados por fecha. El saldo de la última línea de cada uno es su saldo' + (S.hasta ? ' al ' + S.hasta.split('-').reverse().join('/') : ' actual') + '.</div>';
+  pcImprimir('Cuenta corriente ' + C.quienes, h, false, 0, true);
 }
 function ccResImprimir(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
@@ -6639,6 +6658,12 @@ function ccXlsx_(nombre, aoa, anchos) {
 }
 function ccExcel(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  if (!S.ent) { var gr = ccGrupos_(key); if (!gr.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
+    var ag = [[C.Quien, 'CUIT', 'Fecha', 'Comprobante', 'Número', C.txtMas, C.txtMenos, 'Saldo']];
+    gr.forEach(function(g) { if (S.desde) ag.push([g.nom, g.cuit, '', 'Saldo anterior', '', '', '', g.ant]);
+      g.filas.forEach(function(f) { ag.push([g.nom, g.cuit, fmtD(f.m.FECHA), ccConc(f.m), f.m.NRO_COMP || '', f.sg > 0 ? f.imp : '', f.sg < 0 ? f.imp : '', f.saldo]); });
+      ag.push(['SALDO ' + g.nom, '', '', ccSaldoTxt_(C, g.saldo), '', g.debe, g.haber, g.saldo]); ag.push([]); });
+    ccXlsx_('Cuenta corriente ' + C.quienes, ag, [34, 15, 11, 30, 18, 15, 15, 15]); return; }
   var fil = ccFiltrarMov(key).slice().reverse(); if (!fil.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
   var aoa = [['Fecha', C.Quien, 'CUIT', 'Comprobante', 'Número', C.txtMas, C.txtMenos].concat(S.ent ? ['Saldo'] : [])], s = 0;
   if (S.ent && S.desde) { var dMs = new Date(S.desde + 'T00:00:00-03:00').getTime(); S.movs.forEach(function(m) { if (String(m[C.idEnt]) === String(S.ent) && (Number(m.FECHA) || 0) < dMs) s += C.signo(m) * (parseFloat(m.IMPORTE) || 0); }); }
@@ -6652,6 +6677,57 @@ function ccResExcel(key) {
   var aoa = [[C.Quien, 'CUIT', 'Comprobantes', 'Saldo', 'Estado']];
   r.forEach(function(e) { var id = String(e[C.idEnt]), s = S.sal[id] || 0; aoa.push([C.nom(e), C.cuit(e) || '', S.nMov[id], s, s > 0.005 ? C.txtSaldoPos : (s < -0.005 ? C.txtSaldoNeg : 'AL DÍA')]); });
   ccXlsx_('Resumen de saldos ' + C.quienes, aoa, [40, 15, 13, 16, 20]);
+}
+// 02/12/2026 (Anibal): ver o imprimir el comprobante desde la grilla de cuenta corriente
+async function ccComp(key, idMov, imp) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var m = S.movs.filter(function(x) { return String(x[C.idMov]) === String(idMov); })[0]; if (!m || !m.ID_COMPROBANTE) { toast('Este movimiento no tiene comprobante', 'r2'); return; }
+  var id = String(m.ID_COMPROBANTE), t = String(m.TIPO_COMP || '');
+  try {
+    if (key === 'ctc') {
+      if (t === 'COBRO') { if (!_COB || !cobrBuscar(id)) _COB = await gsRun('gsVTA_Datos'); if (!cobrBuscar(id)) { toast('No se encontró el cobro', 'r2'); return; } if (imp) ccReciboImp(id); else cobrVerDetalle(id); }
+      else { if (imp) await vtaImprimir(id); else await vtaVerDetalle(id); }
+    } else {
+      if (t === 'ORDEN_PAGO') { if (!_OP || !opBuscar(id)) _OP = await gsRun('gsOP_Datos'); if (!opBuscar(id)) { toast('No se encontró la orden de pago', 'r2'); return; } if (imp) opImprimir(id); else opVerDetalle(id); }
+      else { if (imp) await ccCompraImp(id); else await verDetalleCompra(id); }
+    }
+  } catch (e) { toast('No se pudo abrir: ' + (e.message || e), 'r2'); }
+}
+// Recibo de cobro impreso (no existía): comprobantes que cancela, formas de pago y firmas
+function ccReciboImp(id) {
+  var c = cobrBuscar(id); if (!c) { toast('No se encontró el cobro', 'r2'); return; }
+  var cl = cobCli(c.ID_CLIENTE) || {}, e = (CC_.ctc && CC_.ctc.em[String(c.ID_CLIENTE)]) || {};
+  var nom = (CC_.ctc ? ccNomDe('ctc', c.ID_CLIENTE) : '') || cl.NOMBRE || ('Cliente ' + c.ID_CLIENTE), cuit = e.CUIT_DNI || cl.CUIT || cl.CUIT_DNI || '—';
+  var caja = function(i) { var x = (_COB.CAJAS || []).filter(function(k) { return String(k.ID_CAJA) === String(i); })[0]; return x ? x.CAJA_DESC : ''; };
+  var an = c.ESTADO === 'ANULADO';
+  var h = pcEncImp('RECIBO DE COBRO', c.NRO_COBRO, fmtD(c.FECHA)) +
+    (an ? '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:6px 10px;margin:6px 0;text-align:center">ANULADO · ' + ccEsc(c.MOTIVO_ANULACION || '') + '</div>' : '') +
+    '<div class="dat"><div><b>Cliente</b>' + ccEsc(nom) + '</div><div><b>CUIT / DNI</b>' + ccEsc(cuit) + '</div><div><b>Fecha</b>' + fmtD(c.FECHA) + '</div><div><b>Total cobrado</b>' + fmt(c.TOTAL) + '</div></div>' +
+    '<h2>Comprobantes que cancela</h2><table><thead><tr><th>Comprobante N°</th><th class="n">Importe aplicado</th></tr></thead><tbody>' +
+    ((c.DET || []).map(function(d) { return '<tr><td>' + ccEsc(d.NRO_COMP) + '</td><td class="n">' + fmt(d.IMPORTE) + '</td></tr>'; }).join('') || '<tr><td colspan="2">A cuenta</td></tr>') + '</tbody></table>' +
+    '<h2>Forma de pago</h2><table><thead><tr><th>Forma</th><th>Detalle</th><th class="n">Importe</th></tr></thead><tbody>' +
+    (c.FORMAS || []).map(function(f) { return '<tr><td>' + ccEsc(COB_FORMA_TXT[f.FORMA] || f.FORMA) + '</td><td>' + ccEsc([f.ID_CAJA ? caja(f.ID_CAJA) : '', f.DETALLE || ''].filter(function(x) { return x; }).join(' · ')) + '</td><td class="n">' + fmt(f.IMPORTE) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td colspan="2"><b>TOTAL COBRADO</b></td><td class="n"><b>' + fmt(c.TOTAL) + '</b></td></tr></tbody></table>' +
+    (c.OBSERVACION ? '<div class="nota">Observaciones: ' + ccEsc(c.OBSERVACION) + '</div>' : '') +
+    '<div class="firmas"><div>Recibí conforme · Vulcan Tread</div><div>Entregó · ' + ccEsc(nom) + '</div></div>';
+  pcImprimir('Recibo ' + c.NRO_COBRO, h, false);
+}
+// Compra / NC de proveedor impresa
+async function ccCompraImp(id) {
+  var comp = await ADB.get('compras_enc', id); if (!comp) { toast('No se encontró la compra', 'r2'); return; }
+  var dets = (await ADB.getAll('compras_det')).filter(function(d) { return String(d.ID_COMPRA_ENC) === String(id); });
+  var nom = CC_.ctp ? ccNomDe('ctp', comp.ID_PROVEEDOR) : String(comp.ID_PROVEEDOR), e = (CC_.ctp && CC_.ctp.em[String(comp.ID_PROVEEDOR)]) || {};
+  var esNC = comp.TIPO_COMP && comp.TIPO_COMP !== 'COMPRA', an = comp.ESTADO_COMPRA === 'ANULADA';
+  var h = pcEncImp(esNC ? 'NOTA DE CRÉDITO DE PROVEEDOR' : 'COMPRA', comp.NRO_FACTURA || id, fmtD(comp.FECHA_COMPRA)) +
+    (an ? '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:6px 10px;margin:6px 0;text-align:center">ANULADA · ' + ccEsc(comp.MOTIVO_ANULACION || '') + '</div>' : '') +
+    '<div class="dat"><div><b>Proveedor</b>' + ccEsc(nom) + '</div><div><b>CUIT</b>' + ccEsc(e.CUIT || '—') + '</div><div><b>Fecha</b>' + fmtD(comp.FECHA_COMPRA) + '</div><div><b>Comprobante</b>' + ccEsc(comp.NRO_FACTURA || '') + '</div></div>' +
+    '<table><thead><tr><th>Artículo</th><th class="n">Cant.</th><th class="n">P. neto</th><th class="n">IVA %</th><th class="n">Subtotal</th></tr></thead><tbody>' +
+    (dets.map(function(d) { return '<tr><td>' + ccEsc(d.NOMBRE_ARTICULO || d.ID_ARTICULO) + '</td><td class="n">' + ccEsc(d.CANT_COMPRA) + '</td><td class="n">' + fmt(parseFloat(d.PRECIO_NETO || 0) || 0) + '</td><td class="n">' + ccEsc(d.IVA_ALICUOTA === undefined || d.IVA_ALICUOTA === null ? '' : d.IVA_ALICUOTA) + '</td><td class="n">' + fmt(parseFloat(d.SUBTOTAL_COMPRA || 0) || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="5">Sin detalle de artículos</td></tr>') +
+    '<tr class="tot"><td colspan="4">Neto</td><td class="n">' + fmt(comp.NETO_COMPRA || 0) + '</td></tr><tr class="tot"><td colspan="4">IVA</td><td class="n">' + fmt(comp.IVA_COMPRA || 0) + '</td></tr>' +
+    ((parseFloat(comp.IMPUESTOS) || 0) ? '<tr class="tot"><td colspan="4">Otros impuestos</td><td class="n">' + fmt(comp.IMPUESTOS) + '</td></tr>' : '') +
+    '<tr class="tot"><td colspan="4"><b>TOTAL</b></td><td class="n"><b>' + fmt(comp.TOTAL_COMPRA || 0) + '</b></td></tr></tbody></table>' +
+    (!esNC ? '<div class="nota">Saldo a pagar: ' + fmt(comp.SALDO_PAGO || 0) + ' (' + ccEsc(comp.ESTADO_PAGO || 'PENDIENTE') + ')</div>' : '');
+  pcImprimir((esNC ? 'NC ' : 'Compra ') + (comp.NRO_FACTURA || id), h, false);
 }
 function ccVerMov(key, id) { var S = CC_[key]; S.ent = id; S.desde = ''; S.hasta = ''; S.comp = ''; ccVista(key, 'mov'); }
 
@@ -19342,7 +19418,7 @@ function flmFicha() {
   var c = m.C, A = function(cod2, txt) { return flBtn('btn-s', txt, 'flmAccion(\'' + cod2 + '\',' + c.ID + ',' + s.eq + ',' + s.pos + ')'); };
   el.innerHTML = '<div class="card mb2" style="border:2px solid #2563eb"><div class="card-hd"><span class="card-title">' + pcEsc(u.IDENT) + ' · ' + pcEsc(cod) + '</span><span class="tdim" style="font-size:12px">desde ' + fmtD(m.DESDE) + ' · km ' + Number(m.KM_DESDE).toLocaleString('es-AR') + '</span></div><div class="card-body" style="font-size:13.5px">' +
     '<div><span class="tdim">Marca grabada</span> <b class="mono">' + pcEsc(c.MARCA) + '</b> · <span class="tdim">DOT</span> <b>' + pcEsc(c.DOT || '—') + '</b></div><div>' + pcEsc(c.MEDIDA) + ' · ' + pcEsc(c.FAB) + ' · ' + (c.RECAP ? 'recapada ' + c.RECAP + ' vez/veces' : 'sin recapar') + '</div>' +
-    '<div>' + (c.FMED ? 'Última medición ' + fmtD(c.FMED) + ': ' + (c.PROF !== '' ? c.PROF + ' mm (' + flmEstMm(c) + ') · ' : '') + (c.PRES !== '' ? c.PRES + ' PSI · ' : '') + pcEsc(c.EST) : '<span class="tdim">Sin mediciones</span>') + '</div>' +
+    '<div>' + (c.FMED ? 'Última medición ' + fmtD(c.FMED) + ': ' + (c.PROF !== '' ? c.PROF + ' mm · ' : '') + (c.PRES !== '' ? c.PRES + ' PSI · ' : '') + '<b>' + flmEstMm(c) + '</b>' : '<span class="tdim">Sin mediciones</span>') + '</div>' +
     '<div class="mt2" style="display:flex;gap:6px;flex-wrap:wrap">' + A('INSPECCION', '📏 Medir') + A('CALIBRADO', '◉ Calibrar') + flBtn('btn-s', '📜 Vida', 'flmVida(' + c.ID + ')') + flBtn('btn-s', FLM_.mas ? '▴ Menos' : '▾ Más', 'FLM_.mas=!FLM_.mas;flmFicha()') + '</div>' +
     (FLM_.mas ? '<div class="mt2" style="display:flex;gap:6px;flex-wrap:wrap">' + flBtn(s.rotar ? 'btn-p' : 'btn-s', '🔄 Rotar', 'FLM_.sel.rotar=!FLM_.sel.rotar;flmMapa();if(FLM_.sel.rotar)toast(\'Tocá la rueda de destino\',\'b\')') + A('REPARACION', '🔧 Reparar') + A('ROTURA', '⚠ Rotura') + A('DESMONTAJE', '📦 Al depósito') + A('DESMONTAJE_CLI', '🏢 Queda al cliente') + A('DESMONTAJE_TALLER', '🏭 A recapado') + A('BAJA', '✖ Baja') + '</div>' : '') +
     '<div class="tdim mt2" style="font-size:12px">Para rotarla, sacarla o mandarla al taller, arrastrala.</div></div></div>';
@@ -19585,7 +19661,7 @@ async function flmImprimir() {
   flmTodas().forEach(function(u) { var monta = {}; (u.MONT || []).forEach(function(m) { monta[m.ID_POS] = m; });
     c += '<h2>' + pcEsc(u.IDENT + ' · ' + (u.CFG ? u.CFG.NOMBRE : '')) + '</h2>' + (u.CFG ? '<div style="text-align:center">' + flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 320, pintar: 1, fn: function(p) { var m = monta[p.ID]; return { fill: m ? flmColorMm(m.C) : '#fff', txt: m ? m.C.MARCA : '', txt2: m ? (flmMm(m.C) !== null ? String(m.C.PROF).replace('.', ',') + ' mm' : 'sin medir') : '', vacia: !m }; } }) + '</div>' +
       '<div style="text-align:center;font-size:11px;margin:4px 0 6px"><b>Dibujo:</b> ' + flmLeyendaMm(true) + '</div>' : '') +
-      '<table class="det"><thead><tr><th>Rueda</th><th>Marca grabada</th><th>DOT</th><th>Medida</th><th>Fabricante</th><th>Dibujo</th><th>Estado</th></tr></thead><tbody>' + (u.CFG ? u.CFG.POS.map(function(p) { var m = monta[p.ID], x = m && m.C; return '<tr><td>' + pcEsc(p.COD) + '</td><td>' + pcEsc(x ? x.MARCA : '') + '</td><td>' + pcEsc(x ? x.DOT : '') + '</td><td>' + pcEsc(x ? x.MEDIDA : '') + '</td><td>' + pcEsc(x ? x.FAB : '') + '</td><td style="' + (x ? 'background:' + flmColorMm(x) + ';' : '') + 'font-weight:700">' + (x ? (flmMm(x) !== null ? String(x.PROF).replace('.', ',') + ' mm' : 'sin medir') : '') + '</td><td>' + (x ? '<b>' + flmEstMm(x) + '</b>' + (x.EST ? '<br><span style="font-size:10px">' + pcEsc(x.EST) + '</span>' : '') : '') + '</td></tr>'; }).join('') : '') + '</tbody></table>'; });
+      '<table class="det"><thead><tr><th>Rueda</th><th>Marca grabada</th><th>DOT</th><th>Medida</th><th>Fabricante</th><th>Dibujo</th><th>Estado</th></tr></thead><tbody>' + (u.CFG ? u.CFG.POS.map(function(p) { var m = monta[p.ID], x = m && m.C; return '<tr><td>' + pcEsc(p.COD) + '</td><td>' + pcEsc(x ? x.MARCA : '') + '</td><td>' + pcEsc(x ? x.DOT : '') + '</td><td>' + pcEsc(x ? x.MEDIDA : '') + '</td><td>' + pcEsc(x ? x.FAB : '') + '</td><td style="' + (x ? 'background:' + flmColorMm(x) + ';' : '') + 'font-weight:700">' + (x ? (flmMm(x) !== null ? String(x.PROF).replace('.', ',') + ' mm' : 'sin medir') : '') + '</td><td>' + (x ? '<b>' + flmEstMm(x) + '</b>' : '') + '</td></tr>'; }).join('') : '') + '</tbody></table>'; });
   pcImprimir('Mapa ' + d.UNIDAD.IDENT, c);
 }
 // ── Enganches de acoplados (ABM estándar) ──
