@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612021730';
+var APP_VER = '202612021735';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -462,7 +462,7 @@ function ctComp(id) {
         '<div class="h2">Forma de pago</div><div class="card">' + r.PAGOS.map(function(x) { return '<div class="row"><div class="rowb"><span class="t">' + esc(x.FORMA === 'SISTEMA_VIEJO' ? 'Recibo del sistema anterior' : x.FORMA.replace(/_/g, ' ').toLowerCase()) + '</span><span class="num">' + cbPlata(x.IMPORTE) + '</span></div>' + (x.DETALLE ? '<span class="s">' + esc(x.DETALLE) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
         '<div class="card pad"><div class="rowb"><span class="t">Total pagado</span><b class="num">' + cbPlata(r.TOTAL) + '</b></div></div>';
     } else {
-      h += '<div class="card">' + r.ITEMS.map(function(i) { return '<div class="row"><div class="rowb"><span class="t">' + esc(i.NOMBRE) + '</span><span class="num">' + cbPlata(i.SUBTOTAL) + '</span></div><span class="s">Cantidad ' + esc(i.CANT) + ' · neto ' + cbPlata(i.NETO) + '</span></div>'; }).join('') + '</div>' +
+      h += '<div class="card">' + r.ITEMS.map(function(i) { return '<div class="row"><div class="rowb"><span class="t">' + esc(i.NOMBRE) + '</span><span class="num">' + cbPlata(i.SUBTOTAL !== undefined && i.SUBTOTAL !== null && i.SUBTOTAL !== '' ? i.SUBTOTAL : Math.round((Number(i.NETO || 0) + Number(i.IVA || 0)) * 100) / 100) + '</span></div><span class="s">Cantidad ' + esc(i.CANT) + ' · neto ' + cbPlata(i.NETO) + '</span></div>'; }).join('') + '</div>' +
         '<div class="card pad" style="display:flex;flex-direction:column;gap:4px"><div class="rowb"><span class="s">Neto</span><span class="num">' + cbPlata(r.NETO) + '</span></div><div class="rowb"><span class="s">IVA</span><span class="num">' + cbPlata(r.IVA) + '</span></div><div class="rowb"><span class="t">Total</span><b class="num">' + cbPlata(r.TOTAL) + '</b></div>' +
         (r.SALDO !== undefined && r.SALDO !== '' && !/^NC/.test(r.TIPO_COMP) ? '<div class="rowb"><span class="s">Falta pagar</span><b class="num" style="color:' + (Number(r.SALDO) > 0.005 ? 'var(--bad)' : 'var(--green)') + '">' + cbPlata(r.SALDO) + '</b></div>' : '') +
         (r.CAE ? '<div class="s">CAE ' + esc(r.CAE) + (r.CAE_VTO ? ' · vence ' + esc(r.CAE_VTO) : '') + '</div>' : '') + '</div>';
