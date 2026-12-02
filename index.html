@@ -6482,9 +6482,11 @@ function ccMovHtml(key) {
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="flt-hasta-' + key + '" type="date" class="fi" style="width:150px" value="' + S.hasta + '" onchange="ccSet(\'' + key + '\',\'hasta\',this.value)"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">N° de comprobante</div><input id="cc-comp-' + key + '" class="fi" style="width:170px" placeholder="Ej.: 00003-00000045" value="' + ccEsc(S.comp) + '" oninput="ccSet(\'' + key + '\',\'comp\',this.value)"></div>' +
     '<div><button class="btn btn-s" onclick="ccLimpiar(\'' + key + '\')"><i class="fas fa-eraser"></i> Limpiar</button></div>' +
+    '<div style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-p" onclick="ccImprimir(\'' + key + '\')" title="Imprime o guarda en PDF TODOS los movimientos del filtro (no solo la página que se ve)"><i class="fas fa-print"></i> Imprimir / PDF</button>' +
+    '<button class="btn btn-s" onclick="ccExcel(\'' + key + '\')" title="Descarga a Excel todos los movimientos del filtro"><i class="fas fa-file-excel"></i> Excel</button></div>' +
     '</div><div id="cc-fic-' + key + '"></div>' +
     '<div class="fbar" id="cc-nav1-' + key + '" style="padding:6px 12px"></div>' +
-    '<div class="tw"><table><thead id="cc-th-' + key + '"></thead><tbody id="cc-body-' + key + '"></tbody></table></div>' +
+    '<div class="tw" data-noimp="1"><table><thead id="cc-th-' + key + '"></thead><tbody id="cc-body-' + key + '"></tbody></table></div>' +
     '<div class="fbar" id="cc-nav2-' + key + '" style="padding:6px 12px"></div></div>';
 }
 function ccEntHtml(key) {
@@ -6566,17 +6568,16 @@ function ccResHtml(key) {
     '<div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
     '<div style="flex:1;min-width:240px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar ' + C.quien + '</div><input id="cc-rq-' + key + '" class="fi" style="width:100%" autocomplete="off" placeholder="Nombre o CUIT" value="' + ccEsc(S.rq) + '" oninput="CC_[\'' + key + '\'].rq=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mostrar</div><select class="fs" id="cc-rfil-' + key + '" onchange="CC_[\'' + key + '\'].rfil=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')">' +
-      '<option value="SALDO"' + (S.rfil === 'SALDO' ? ' selected' : '') + '>Con saldo</option><option value="TODOS"' + (S.rfil === 'TODOS' ? ' selected' : '') + '>Todos con movimientos</option></select></div></div>' +
+      '<option value="SALDO"' + (S.rfil === 'SALDO' ? ' selected' : '') + '>Con saldo</option><option value="TODOS"' + (S.rfil === 'TODOS' ? ' selected' : '') + '>Todos con movimientos</option></select></div>' +
+    '<div style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-p" onclick="ccResImprimir(\'' + key + '\')" title="Imprime o guarda en PDF el resumen completo del filtro"><i class="fas fa-print"></i> Imprimir / PDF</button>' +
+    '<button class="btn btn-s" onclick="ccResExcel(\'' + key + '\')"><i class="fas fa-file-excel"></i> Excel</button></div></div>' +
     '<div class="fbar" id="cc-rnav1-' + key + '" style="padding:6px 12px"></div>' +
-    '<div class="tw"><table><thead><tr><th>' + C.Quien + '</th><th>CUIT</th><th class="tr">Comprobantes</th><th class="tr">Saldo</th><th>Estado</th><th></th></tr></thead><tbody id="cc-rbody-' + key + '"></tbody></table></div>' +
+    '<div class="tw" data-noimp="1"><table><thead><tr><th>' + C.Quien + '</th><th>CUIT</th><th class="tr">Comprobantes</th><th class="tr">Saldo</th><th>Estado</th><th></th></tr></thead><tbody id="cc-rbody-' + key + '"></tbody></table></div>' +
     '<div class="fbar" id="cc-rnav2-' + key + '" style="padding:6px 12px"></div></div>';
 }
 function ccResTabla(key) {
   var C = CC_CFG[key], S = CC_[key], tb = $id('cc-rbody-' + key); if (!tb) return;
-  var q = ccNorm(S.rq), qd = q.replace(/\D/g, '');
-  var r = S.ents.filter(function(e) { var id = String(e[C.idEnt]); if (!S.nMov[id]) return false; if (S.rfil === 'SALDO' && Math.abs(S.sal[id] || 0) <= 0.005) return false;
-      return !q || ccNorm(C.nom(e)).indexOf(q) > -1 || (qd.length > 2 && String(C.cuit(e)).replace(/\D/g, '').indexOf(qd) > -1); })
-    .sort(function(a, b) { return (S.sal[String(b[C.idEnt])] || 0) - (S.sal[String(a[C.idEnt])] || 0); });
+  var r = ccFiltrarRes(key);
   var pags = Math.max(1, Math.ceil(r.length / CC_POR_PAG)); if (S.rpag > pags - 1) S.rpag = pags - 1; if (S.rpag < 0) S.rpag = 0;
   var pg = r.slice(S.rpag * CC_POR_PAG, (S.rpag + 1) * CC_POR_PAG);
   tb.innerHTML = pg.length ? pg.map(function(e) { var id = String(e[C.idEnt]), s = S.sal[id] || 0;
@@ -6586,6 +6587,61 @@ function ccResTabla(key) {
         '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="ccVerMov(\'' + key + '\',\'' + id + '\')"><i class="fas fa-list"></i> Ver movimientos</button></td></tr>'; }).join('')
     : '<tr><td colspan="6" class="tc tdim" style="padding:16px">No hay ' + C.quienes + ' que coincidan.</td></tr>';
   var n = ccNav(key, r.length, S.rpag, 'res'); $id('cc-rnav1-' + key).innerHTML = n; $id('cc-rnav2-' + key).innerHTML = n;
+}
+// ── 01/12/2026: Imprimir / Excel de TODO lo filtrado (la grilla muestra 20 por página, pero se imprime todo) ──
+function ccFiltrarRes(key) {
+  var C = CC_CFG[key], S = CC_[key], q = ccNorm(S.rq), qd = q.replace(/\D/g, '');
+  return S.ents.filter(function(e) { var id = String(e[C.idEnt]); if (!S.nMov[id]) return false; if (S.rfil === 'SALDO' && Math.abs(S.sal[id] || 0) <= 0.005) return false;
+      return !q || ccNorm(C.nom(e)).indexOf(q) > -1 || (qd.length > 2 && String(C.cuit(e)).replace(/\D/g, '').indexOf(qd) > -1); })
+    .sort(function(a, b) { return (S.sal[String(b[C.idEnt])] || 0) - (S.sal[String(a[C.idEnt])] || 0); });
+}
+function ccPeriodoTxt_(S) { return (S.desde || S.hasta) ? 'Del ' + (S.desde ? S.desde.split('-').reverse().join('/') : 'inicio') + ' al ' + (S.hasta ? S.hasta.split('-').reverse().join('/') : 'hoy') : 'Todos los movimientos'; }
+function ccImprimir(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  if (S.ent) { if (key === 'ctp') ctpEstadoCuenta(S.ent); else ctcEstadoCuenta(S.ent); return; }
+  var fil = ccFiltrarMov(key).slice().reverse(); if (!fil.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
+  var debe = 0, haber = 0;
+  var filas = fil.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0; if (sg > 0) debe += imp; else haber += imp;
+    return '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</td><td>' + ccEsc(m.CONCEPTO || '') + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td></tr>'; }).join('');
+  var h = pcEncImp('MOVIMIENTOS DE CUENTA CORRIENTE', C.quienes.toUpperCase(), ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + fil.length + ' movimientos') +
+    '<table class="det"><thead><tr><th style="width:11%">Fecha</th><th style="width:27%">' + C.Quien + '</th><th style="width:20%">Comprobante</th><th style="width:16%">Número</th><th class="n" style="width:13%">' + C.txtMas + '</th><th class="n" style="width:13%">' + C.txtMenos + '</th></tr></thead><tbody>' + filas +
+    '<tr class="tot"><td colspan="4"><b>Totales</b></td><td class="n"><b>' + fmt(debe) + '</b></td><td class="n"><b>' + fmt(haber) + '</b></td></tr></tbody></table>' +
+    '<div class="nota">Para ver el saldo de uno solo, elegí el ' + C.quien + ' arriba y tocá «Imprimir / PDF»: sale su estado de cuenta.</div>';
+  pcImprimir('Movimientos cta cte ' + C.quienes, h, false, 0, true);
+}
+function ccResImprimir(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var r = ccFiltrarRes(key); if (!r.length) { toast('No hay ' + C.quienes + ' con estos filtros', 'r2'); return; }
+  var pos = 0, neg = 0;
+  var filas = r.map(function(e) { var id = String(e[C.idEnt]), s = S.sal[id] || 0; if (s > 0) pos += s; else neg -= s;
+    return '<tr><td>' + ccEsc(C.nom(e)) + '</td><td>' + ccEsc(C.cuit(e) || '—') + '</td><td class="n">' + S.nMov[id] + '</td><td class="n"><b>' + fmt(Math.abs(s)) + '</b></td><td>' + (s > 0.005 ? C.txtSaldoPos : (s < -0.005 ? C.txtSaldoNeg : 'AL DÍA')) + '</td></tr>'; }).join('');
+  var h = pcEncImp('RESUMEN DE SALDOS', C.quienes.toUpperCase(), (S.rfil === 'SALDO' ? 'Con saldo' : 'Todos con movimientos') + (S.rq ? ' · Búsqueda: ' + S.rq : '') + ' · ' + r.length + ' ' + C.quienes) +
+    '<table class="det"><thead><tr><th style="width:40%">' + C.Quien + '</th><th style="width:17%">CUIT</th><th class="n" style="width:12%">Comprob.</th><th class="n" style="width:16%">Saldo</th><th style="width:15%">Estado</th></tr></thead><tbody>' + filas +
+    '<tr class="tot"><td colspan="3"><b>' + C.tituloRes + '</b></td><td class="n"><b>' + fmt(pos) + '</b></td><td></td></tr>' +
+    (neg > 0.005 ? '<tr class="tot"><td colspan="3"><b>Saldos a favor</b></td><td class="n"><b>' + fmt(neg) + '</b></td><td></td></tr>' : '') + '</tbody></table>';
+  pcImprimir('Resumen de saldos ' + C.quienes, h, false, 0, true);
+}
+function ccXlsx_(nombre, aoa, anchos) {
+  if (typeof XLSX === 'undefined') { toast('No se pudo armar el Excel', 'r2'); return; }
+  var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = anchos.map(function(w) { return { wch: w }; });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'DATOS');
+  XLSX.writeFile(wb, nombre.replace(/[^A-Za-z0-9\- ]/g, '').replace(/\s+/g, '_') + '_' + fmtD(new Date()).replace(/\//g, '-') + '.xlsx');
+}
+function ccExcel(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var fil = ccFiltrarMov(key).slice().reverse(); if (!fil.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
+  var aoa = [['Fecha', C.Quien, 'CUIT', 'Comprobante', 'Número', C.txtMas, C.txtMenos].concat(S.ent ? ['Saldo'] : [])], s = 0;
+  if (S.ent && S.desde) { var dMs = new Date(S.desde + 'T00:00:00-03:00').getTime(); S.movs.forEach(function(m) { if (String(m[C.idEnt]) === String(S.ent) && (Number(m.FECHA) || 0) < dMs) s += C.signo(m) * (parseFloat(m.IMPORTE) || 0); }); }
+  fil.forEach(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0, e = S.em[String(m[C.idEnt])] || {}; s += sg * imp;
+    aoa.push([fmtD(m.FECHA), ccNomDe(key, m[C.idEnt]), C.cuit(e) || '', m.CONCEPTO || '', m.NRO_COMP || '', sg > 0 ? imp : '', sg < 0 ? imp : ''].concat(S.ent ? [Math.round(s * 100) / 100] : [])); });
+  ccXlsx_('Movimientos cta cte ' + (S.ent ? ccNomDe(key, S.ent) : C.quienes), aoa, [11, 34, 15, 26, 18, 15, 15, 15]);
+}
+function ccResExcel(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var r = ccFiltrarRes(key); if (!r.length) { toast('No hay ' + C.quienes + ' con estos filtros', 'r2'); return; }
+  var aoa = [[C.Quien, 'CUIT', 'Comprobantes', 'Saldo', 'Estado']];
+  r.forEach(function(e) { var id = String(e[C.idEnt]), s = S.sal[id] || 0; aoa.push([C.nom(e), C.cuit(e) || '', S.nMov[id], s, s > 0.005 ? C.txtSaldoPos : (s < -0.005 ? C.txtSaldoNeg : 'AL DÍA')]); });
+  ccXlsx_('Resumen de saldos ' + C.quienes, aoa, [40, 15, 13, 16, 20]);
 }
 function ccVerMov(key, id) { var S = CC_[key]; S.ent = id; S.desde = ''; S.hasta = ''; S.comp = ''; ccVista(key, 'mov'); }
 
@@ -6607,7 +6663,7 @@ function ctcEstadoCuenta(idCli) {
     (filas || '<tr><td colspan="6">Sin movimientos en el período.</td></tr>') +
     '<tr class="tot"><td colspan="3"><b>Totales del período</b></td><td class="n"><b>' + fmt(debe) + '</b></td><td class="n"><b>' + fmt(haber) + '</b></td><td class="n"><b>' + fmt(s) + '</b></td></tr></tbody></table>' +
     '<div style="margin-top:10px;font-size:13px;font-weight:800">' + (s > 0.005 ? 'Saldo a cobrar: ' + fmt(s) : (s < -0.005 ? 'Saldo a favor del cliente: ' + fmt(-s) : 'Cuenta saldada')) + '</div>';
-  pcImprimir('Estado de cuenta ' + nom, h, false);
+  pcImprimir('Estado de cuenta ' + nom, h, false, 0, true);
 }
 async function renderCtaCteClientes() { await ccCargar('ctc'); }
 async function renderCtaCteProveedores() { await ccCargar('ctp'); }
@@ -7088,7 +7144,7 @@ function ctpEstadoCuenta(idProv) {
     (pend.length ? '<h2>Facturas que quedan por pagar</h2><table><thead><tr><th>Fecha</th><th>Factura</th><th class="n">Total</th><th class="n">Saldo</th></tr></thead><tbody>' +
       pend.map(function(c){ return '<tr><td>'+fmtD(c.FECHA_COMPRA)+'</td><td>'+opcEsc(c.NRO_FACTURA||'')+'</td><td class="n">'+fmt(parseFloat(c.TOTAL_COMPRA)||0)+'</td><td class="n"><b>'+fmt(parseFloat(c.SALDO_PAGO)||0)+'</b></td></tr>'; }).join('') + '</tbody></table>' : '') +
     '<div class="nota">Debe = lo que compramos (facturas). Haber = lo que pagamos y las notas de crédito. El saldo positivo es lo que se le debe al proveedor.</div>';
-  pcImprimir('Estado de cuenta '+(p.PROVEEDOR||idProv), h, false);
+  pcImprimir('Estado de cuenta '+(p.PROVEEDOR||idProv), h, false, 0, true);
 }
 function opcEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 
@@ -10158,7 +10214,7 @@ function pcMedidasList() {
 // Vista previa de impresión: en una ventana aparte; si el navegador la bloquea, dentro del sistema en pantalla completa.
 // Desde la vista previa: Imprimir, Guardar PDF (en "Destino" se elige "Guardar como PDF") o Cerrar (vuelve a la misma pantalla).
 // margen: mm de margen de la hoja (por defecto 8; el remito usa 3 para aprovechar la hoja)
-function pcImprimir(titulo, cuerpo, apaisado, margen) {
+function pcImprimir(titulo, cuerpo, apaisado, margen, interna) {
   if (typeof lineaHtmlSinPrecios === 'function') cuerpo = lineaHtmlSinPrecios(cuerpo);
   var mg = margen > 0 ? margen : 8;
   var css = 'body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:18px;font-size:12px;background:#fff}h1{font-size:18px;margin:0}h2{font-size:14px;margin:14px 0 6px}' +
@@ -10193,7 +10249,8 @@ function pcImprimir(titulo, cuerpo, apaisado, margen) {
     '<span>El PDF se descarga como ' + pcEsc(archivo) + '</span></div>';
   var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + pcEsc(titulo) + '</title><style>' + css + '</style>' + js + '</head><body>' + barra + '<div id="doc">' + cuerpo + '</div><scr' + 'ipt>if(navigator.share){document.getElementById("btn-comp").style.display="";}</scr' + 'ipt></body></html>';
   var w = null;
-  try { w = window.open('', '_blank', 'width=950,height=900'); } catch (e) { w = null; }
+  // interna = true: se abre siempre dentro del sistema (no ventana aparte, que a veces queda atrás o la bloquea el navegador)
+  if (!interna) { try { w = window.open('', '_blank', 'width=950,height=900'); } catch (e) { w = null; } }
   if (w && w.document) { w.document.write(html); w.document.close(); try { w.focus(); } catch (e2) {} return; }
   // Ventana bloqueada: vista previa dentro del sistema
   pcCerrarVista();
