@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220263"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220264"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021745';
+var EMA_BUILD = '202612021800';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -5432,7 +5432,12 @@ async function renderCargaGastos() {
     '<div class="fg"><label class="fl">Sale de *</label><select id="gas-caja" class="fs"><option value="">Cargando...</option></select></div></div>' +
     '<div class="fg mb3"><label class="fl">Tipo de gasto *</label><select id="gas-tipo" class="fs" onchange="gaTipo()"><option value="">Cargando...</option></select></div>' +
     '<div id="gas-det" class="mb3"></div>' +
-    '<div class="fr mb3"><div class="fg"><label class="fl">Importe que sale de la caja *</label><input id="gas-importe" class="fi" type="number" min="0" step="0.01" oninput="gaCalc()"></div>' +
+    '<div class="fr mb3"><div class="fg"><label class="fl">Sucursal *</label><select id="gas-suc" class="fs"><option value="">— Elegí —</option><option value="PLANTA">Planta Vulcan</option><option value="GUEMES">Sucursal Güemes</option></select></div>' +
+    '<div class="fg"><label class="fl">A qué vehículo va (si es de un vehículo)</label><select id="gas-veh" class="fs"><option value="">— Ninguno —</option></select></div></div>' +
+    '<div class="fg mb3"><label class="fl">Para qué / dónde (local, máquina, etc.)</label><input id="gas-imp" class="fi" placeholder="Ej.: local de Güemes, tráiler, compresor"></div>' +
+    '<div class="card mb3" style="background:var(--surface2,#f8fafc)"><div class="card-body"><div style="font-weight:700;margin-bottom:6px">🧾 Comprobante</div><div class="g2" id="gas-cpb"></div>' +
+    '<label id="gas-fb" style="margin-top:8px;border:2px dashed #94a3b8;border-radius:10px;padding:8px;text-align:center;cursor:pointer;display:block"><b>📷 Foto del comprobante *</b><img id="gas-fp" style="max-width:100%;max-height:120px;display:none;margin:6px auto 0;border-radius:6px" alt=""><div id="gas-fs" style="font-size:12px;color:#b91c1c">Tocá para sacar o elegir la foto</div><input type="file" accept="image/*" capture="environment" style="display:none" onchange="gaFoto(this)"></label></div></div>' +
+    '<div class="fr mb3"><div class="fg"><label class="fl">Importe que sale de la caja (es el total del comprobante)</label><input id="gas-importe" class="fi" readonly style="font-weight:700;background:#fef2f2"></div>' +
     '<div class="fg"><label class="fl">Descripción</label><input id="gas-desc" class="fi" placeholder="Si se deja vacío se arma sola"></div></div>' +
     '<div id="gas-calc" class="mb3"></div>' +
     '<div class="al al-b mb3" style="font-size:12px">Sueldos, impuestos y fletes se cargan en su pantalla (Sueldos, Impositivo, Transporte). El descuento de cheques se carga en <b>Cheques → Descontar</b>: ahí queda el costo como gasto financiero.</div>' +
@@ -5454,7 +5459,10 @@ async function gaCargar(primera) {
   } catch (e) { var b = $id('gas-body'); if (b) b.innerHTML = '<tr><td colspan="6"><div class="al al-r">Error cargando gastos: ' + gaEsc(e.message || e) + '</div></td></tr>'; return; }
   var cj = $id('gas-caja');
   if (cj) { var sel = cj.value; cj.innerHTML = '<option value="">— Elegí —</option>' + _GA.CAJAS.map(function(c) { return '<option value="' + gaEsc(c.ID_CAJA) + '"' + (String(sel) === String(c.ID_CAJA) ? ' selected' : '') + '>' + gaEsc(c.CAJA_DESC) + ' (' + fmt(c.SALDO) + ')</option>'; }).join(''); }
-  if (primera) { var tp = $id('gas-tipo'); if (tp) tp.innerHTML = gaOpts(_GA.TIPOS, '— Elegí el tipo —'); gaTipo(); }
+  if (primera) { var tp = $id('gas-tipo'); if (tp) tp.innerHTML = gaOpts(_GA.TIPOS, '— Elegí el tipo —'); gaTipo();
+    var vh = $id('gas-veh'); if (vh) vh.innerHTML = '<option value="">— Ninguno —</option>' + gaOpts(_GA.VEHICULOS).replace(/<option value="">[^<]*<\/option>/, '');
+    var provs = []; try { var bp = await gsRun('gsBatchLoad', ['proveedores']); provs = (bp.proveedores || []).filter(function(p) { return String(p.ACTIVO) !== '0'; }).map(function(p) { return { T: p.PROVEEDOR || '', C: p.CUIT || '' }; }); } catch (e) {}
+    var cb = $id('gas-cpb'); if (cb) { cb.innerHTML = cpbCampos('gcp', { sinCpb: 1, provs: provs }); CMB_CB.gcp = function() { var t = cmbNum($v('gcp-tt')); $id('gas-importe').value = t > 0 ? t.toFixed(2) : ''; gaCalc(); }; } GA_F = null; GA_FID = null; }
   gaPintar();
 }
 function gaTipo() {
@@ -5502,18 +5510,27 @@ function gaDetalle(t) {
   else d.DETALLE = $v('gd-det');
   return d;
 }
+var GA_F = null, GA_FID = null;
+function gaFoto(inp) { var f = inp.files && inp.files[0]; if (!f) return; var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
+  var dq = asComprimir(im, 1600, 0.72), lado = 1600, cal = 0.72; while (dq.length > 560000 && lado > 600) { lado -= 200; cal = Math.max(0.5, cal - 0.04); dq = asComprimir(im, lado, cal); }
+  GA_F = dq; GA_FID = null; var p = $id('gas-fp'); p.src = dq; p.style.display = 'block'; var s0 = $id('gas-fs'); s0.textContent = '✓ Foto lista'; s0.style.color = '#15803d'; $id('gas-fb').style.borderColor = '#16a34a'; }; im.src = rd.result; }; rd.readAsDataURL(f); }
 async function gaGuardar() {
-  var t = $v('gas-tipo'), o = { FECHA: $v('gas-fecha'), TIPO: t, ID_CAJA: $v('gas-caja'), IMPORTE: gaNum($v('gas-importe')), DESCRIPCION: ($v('gas-desc') || '').trim(), D: gaDetalle(t) };
+  var t = $v('gas-tipo'), o = { FECHA: $v('gas-fecha'), TIPO: t, ID_CAJA: $v('gas-caja'), IMPORTE: gaNum($v('gas-importe')), DESCRIPCION: ($v('gas-desc') || '').trim(), D: gaDetalle(t),
+    SUCURSAL: $v('gas-suc'), VEH_IMPUTA: $v('gas-veh'), IMPUTA: ($v('gas-imp') || '').trim() };
   if (!o.ID_CAJA) { toast('Elegí de qué caja sale', 'r2'); return; }
   if (!t) { toast('Elegí el tipo de gasto', 'r2'); return; }
-  if (!(o.IMPORTE > 0)) { toast('Falta el importe', 'r2'); return; }
+  if (!o.SUCURSAL) { toast('Elegí la sucursal', 'r2'); return; }
+  var cp = cpbLeer('gcp', {}); if (!cp) return;
+  if (cp.TIPO_CPB !== 'SIN_COMPROBANTE' && !GA_F && !GA_FID) { toast('Falta la foto del comprobante', 'r2'); return; }
+  o.IMPORTE = cp.TOTAL; o.CPB = cp;
   var b = $id('gas-btn'); if (b) b.disabled = true;
   try {
+    if (cp.TIPO_CPB !== 'SIN_COMPROBANTE') { if (!GA_FID) { var up = await asImg('vt_as_img_put', { tok: SES.token, tipo: 'GASTO_CPB', ref: String(cp.NRO || '').substring(0, 60), data: GA_F }); if (!up || !up.ok || !up.id) { toast('No se pudo subir la foto: ' + ((up && up.error) || 'sin señal'), 'r2'); if (b) b.disabled = false; return; } GA_FID = up.id; } cp.FOTO = GA_FID; }
     var r = await gsRun('gsGAS_Grabar', o);
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo registrar', 'r2'); if (b) b.disabled = false; return; }
     toast('Gasto #' + r.ID + ' registrado: ' + fmt(r.IMPORTE) + ' ✓', 'g');
     if (typeof _mcDel === 'function') { _mcDel('carga_gastos'); _mcDel('movimientos_caja'); }
-    $id('gas-importe').value = ''; $id('gas-desc').value = ''; $id('gas-tipo').value = ''; gaTipo();
+    $id('gas-importe').value = ''; $id('gas-desc').value = ''; $id('gas-tipo').value = ''; gaTipo(); GA_F = null; GA_FID = null; renderCargaGastos(); return;
     if (b) b.disabled = false;
     gaCargar();
   } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) b.disabled = false; }
@@ -5601,6 +5618,54 @@ async function admGrabar(tipo, rec) {
 
 <script>
 
+// ── DATOS DEL COMPROBANTE (02/12/2026, Anibal): iguales para combustible y gastos ──
+// Factura A: neto + IVA + impuestos al combustible + percepciones + otros = total (si no da, no deja guardar). B, C o ticket: solo el total.
+var CPB_TIPOS = [['FACTURA_A', 'Factura A'], ['FACTURA_B', 'Factura B'], ['FACTURA_C', 'Factura C'], ['TICKET', 'Ticket']];
+function cpbCampos(pre, o) {
+  o = o || {}; var v = o.val || {}, tps = CPB_TIPOS.concat(o.sinCpb ? [['SIN_COMPROBANTE', 'Sin comprobante']] : []);
+  var c = function(lab, html, id) { return '<div class="fg"' + (id ? ' id="' + id + '"' : '') + '><label class="fl">' + lab + '</label>' + html + '</div>'; };
+  var n = function(k, ph) { return '<input class="fi" id="' + pre + '-' + k + '" inputmode="decimal" placeholder="' + (ph || '0,00') + '" oninput="cpbSuma(\'' + pre + '\')" value="' + pcEsc(v[{ tt: 'TOTAL', ne: 'NETO', iv: 'IVA', ic: 'IMP_COMB', pe: 'PERCEP', ot: 'OTROS_IMP' }[k]] || '') + '">'; };
+  var dl = o.provs ? '<datalist id="' + pre + '-dl">' + o.provs.map(function(x) { return '<option value="' + pcEsc(x.T) + '">' + pcEsc(x.C || '') + '</option>'; }).join('') + '</datalist>' : '';
+  return c('Tipo de comprobante *', '<select class="fs" id="' + pre + '-tcp" onchange="cpbTipo(\'' + pre + '\')"><option value="">— elegí —</option>' + tps.map(function(t) { return '<option value="' + t[0] + '"' + (v.TIPO_CPB === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>') +
+    c((o.comb ? 'Estación de servicio' : 'Comercio') + ' *', '<input class="fi" id="' + pre + '-pn" autocomplete="off"' + (o.provs ? ' list="' + pre + '-dl" onchange="cpbProvSel(\'' + pre + '\')"' : '') + ' placeholder="' + (o.comb ? 'Ej.: YPF Ruta 9 Güemes' : 'Nombre del comercio') + '" value="' + pcEsc(v.LUGAR || v.PROV_NOMBRE || '') + '">' + dl, pre + '-wpn') +
+    c('CUIT del ' + (o.comb ? 'la estación' : 'comercio') + ' <span class="tdim" id="' + pre + '-cuo">(obligatorio con Factura A)</span>', '<input class="fi" id="' + pre + '-pc" inputmode="numeric" placeholder="30-12345678-9" value="' + pcEsc(v.PROV_CUIT || '') + '">', pre + '-wpc') +
+    c('N° de comprobante *', '<input class="fi" id="' + pre + '-co" placeholder="Ej.: 0004-00005819" value="' + pcEsc(v.COMPROBANTE || v.NRO || '') + '">', pre + '-wco') +
+    c('Total del comprobante *', n('tt', 'Lo que dice el ticket')) +
+    '<div id="' + pre + '-wa" style="display:none;grid-column:1/-1"><div class="al al-b" style="font-size:12px;margin-bottom:6px">Factura A: cargá cada importe como dice la factura. La suma tiene que dar el total.</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">' +
+    c('Neto gravado *', n('ne')) + c('IVA *', n('iv')) + (o.comb ? c('Imp. combustibles (ITC/IDC)', n('ic')) : '') + c('Percepciones (IIBB/IVA)', n('pe')) + c('Otros impuestos', n('ot')) + '</div><div id="' + pre + '-sum" style="font-size:12.5px;margin-top:6px"></div></div>';
+}
+function cpbTipo(pre) { var t = $v(pre + '-tcp'), a = $id(pre + '-wa'), sin = t === 'SIN_COMPROBANTE'; if (a) a.style.display = t === 'FACTURA_A' ? '' : 'none';
+  ['wpn', 'wpc', 'wco'].forEach(function(k) { var e = $id(pre + '-' + k); if (e) e.style.display = sin ? 'none' : ''; }); cpbSuma(pre); }
+function cpbProvSel(pre) { var el = $id(pre + '-pn'), dl = $id(pre + '-dl'); if (!el || !dl) return; var o = [].filter.call(dl.options, function(x) { return x.value === el.value; })[0]; var c = $id(pre + '-pc'); if (o && c && o.textContent && !c.value) c.value = o.textContent; }
+function cpbSuma(pre) {
+  var g = function(k) { var e = $id(pre + '-' + k); return e ? (cmbNum(e.value) || 0) : 0; }, tt = g('tt'), el = $id(pre + '-sum');
+  if (typeof CMB_CB === 'object' && CMB_CB[pre]) CMB_CB[pre]();
+  if (!el || $v(pre + '-tcp') !== 'FACTURA_A') return;
+  var su = Math.round((g('ne') + g('iv') + g('ic') + g('pe') + g('ot')) * 100) / 100;
+  el.innerHTML = 'Suma: <b>' + fmt(su) + '</b> · Total: <b>' + fmt(tt) + '</b> ' + (tt > 0 && Math.abs(su - tt) <= 0.05 ? '<span class="tgreen">✓ da bien</span>' : '<span class="tred">no da: revisá los importes</span>');
+}
+// Lee y controla. Devuelve los datos o null (con el aviso)
+function cpbLeer(pre, o) {
+  o = o || {}; var t = $v(pre + '-tcp'), g = function(k) { var e = $id(pre + '-' + k); return e ? cmbNum(e.value) : NaN; }, mal = function(x) { toast(x, 'r2'); return null; };
+  if (!t) return mal('Elegí el tipo de comprobante');
+  var d = { TIPO_CPB: t, TOTAL: g('tt') };
+  if (!(d.TOTAL > 0)) return mal('Falta el total del comprobante');
+  if (t !== 'SIN_COMPROBANTE') {
+    d.PROV_NOMBRE = String($v(pre + '-pn')).trim(); if (d.PROV_NOMBRE.length < 2) return mal(o.comb ? 'Falta la estación de servicio' : 'Falta el comercio');
+    d.PROV_CUIT = String($v(pre + '-pc')).replace(/\D/g, ''); if (d.PROV_CUIT && d.PROV_CUIT.length !== 11) return mal('El CUIT tiene que tener 11 números');
+    if (t === 'FACTURA_A' && !d.PROV_CUIT) return mal('Con Factura A falta el CUIT');
+    d.NRO = String($v(pre + '-co')).trim(); if (!d.NRO) return mal('Falta el N° de comprobante');
+  }
+  if (t === 'FACTURA_A') {
+    d.NETO = g('ne'); d.IVA = g('iv'); d.IMP_COMB = o.comb ? (g('ic') || 0) : 0; d.PERCEP = g('pe') || 0; d.OTROS_IMP = g('ot') || 0;
+    if (!(d.NETO > 0)) return mal('Falta el neto gravado'); if (!(d.IVA > 0)) return mal('Falta el IVA');
+    var su = Math.round((d.NETO + d.IVA + d.IMP_COMB + d.PERCEP + d.OTROS_IMP) * 100) / 100;
+    if (Math.abs(su - d.TOTAL) > 0.05) return mal('Neto + IVA + impuestos + percepciones da ' + fmt(su) + ' y el total es ' + fmt(d.TOTAL) + ': revisalo');
+  }
+  return d;
+}
+var CMB_CB = {};
+
 // ════════════════════════════════════════════════════════════════
 // CARGA DE COMBUSTIBLE ÚNICA (02/12/2026, Anibal): la MISMA carga para los vehículos de Vulcan (Gastos) y para la flota de los clientes.
 // Todo es obligatorio, sin excepción: litros, precio por litro, km del tablero, tipo de combustible, tanque lleno sí/no, chofer,
@@ -5608,22 +5673,21 @@ async function admGrabar(tipo, rec) {
 // ════════════════════════════════════════════════════════════════
 var CMB_F = {}, CMB_ID = {};
 var CMB_TIPOS = ['NAFTA', 'NAFTA PREMIUM', 'GNC', 'DIESEL', 'DIESEL PREMIUM'];
-var CMB_FOTOS = [['SURT', '📷 Surtidor', 'Los litros y el importe a la vista'], ['TAB', '📷 Tablero', 'Los km del cuentakilómetros'], ['TICK', '📷 Ticket', 'El ticket de la estación, que se lea']];
+var CMB_FOTOS = [['SURT', '📷 Surtidor', 'Los litros y el importe a la vista'], ['TAB', '📷 Tablero', 'Los km del cuentakilómetros'], ['TICK', '📷 Comprobante', 'El ticket o la factura, que se lea']];
 function cmbNum(v) { var t = String(v == null ? '' : v).trim(); if (!t) return NaN; if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); }
 function cmbCampos(pre, o) {
   o = o || {}; var v = o.val || {}, ch = o.choferes || [];
-  CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; });
+  CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; }); CMB_CB[pre] = function() { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-tt')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(p / l * 100) / 100) + ' por litro' : ''; };
   var opt = function(l, sel, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + pcEsc(x.V) + '"' + (String(x.V) === String(sel) ? ' selected' : '') + '>' + pcEsc(x.T) + '</option>'; }).join(''); };
   var c = function(lab, html) { return '<div class="fg"><label class="fl">' + lab + ' *</label>' + html + '</div>'; };
   var h = c('Litros', '<input class="fi" id="' + pre + '-lt" inputmode="decimal" placeholder="Ej.: 380" value="' + pcEsc(v.LITROS || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
-    c('Precio por litro ($)', '<input class="fi" id="' + pre + '-pl" inputmode="decimal" placeholder="Ej.: 1450,50" value="' + pcEsc(v.PRECIO_LT || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
-    '<div class="fg"><label class="fl">Total</label><input class="fi" id="' + pre + '-tot" readonly style="font-weight:700;background:#fef2f2"></div>' +
+    cpbCampos(pre, { comb: 1, val: v, provs: o.provs }) +
+    '<div class="fg"><label class="fl">Precio por litro (se calcula)</label><input class="fi" id="' + pre + '-tot" readonly style="font-weight:700;background:#f1f5f9"></div>' +
     c('Km del tablero', '<input class="fi" id="' + pre + '-km" inputmode="numeric" placeholder="' + pcEsc(o.kmPh || 'Km del cuentakilómetros') + '" value="' + pcEsc(v.KM || '') + '">') +
     c('Tipo de combustible', '<select class="fs" id="' + pre + '-tc">' + opt(CMB_TIPOS.map(function(t) { return { V: t, T: t }; }), v.TIPO_COMB || '', '— elegí —') + '</select>') +
     c('¿Llenó el tanque?', '<select class="fs" id="' + pre + '-ll">' + opt([{ V: '1', T: 'Sí, tanque lleno' }, { V: '0', T: 'No, carga parcial' }], v.LLENO === undefined || v.LLENO === '' ? '' : String(v.LLENO), '— elegí —') + '</select>') +
     c('Chofer', '<select class="fs" id="' + pre + '-ch">' + opt(ch, v.ID_CHOFER || '', ch.length ? '— elegí el chofer —' : '— no hay choferes cargados —') + '</select>') +
-    c('Estación de servicio', '<input class="fi" id="' + pre + '-lu" placeholder="Ej.: YPF Ruta 9 Güemes" value="' + pcEsc(v.LUGAR || '') + '">') +
-    c('N° de ticket', '<input class="fi" id="' + pre + '-co" value="' + pcEsc(v.COMPROBANTE || '') + '">');
+    '';
   h += '<div class="full fg" style="grid-column:1/-1"><label class="fl">Fotos * (las 3 son obligatorias)</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">' +
     CMB_FOTOS.map(function(f) { var ya = v['FOTO_' + f[0]];
       return '<label style="border:2px dashed #94a3b8;border-radius:10px;padding:8px;text-align:center;cursor:pointer;display:block;min-height:120px" id="' + pre + '-b-' + f[0] + '"><b>' + f[1] + '</b><div class="tdim" style="font-size:11.5px">' + f[2] + '</div>' +
@@ -5632,7 +5696,7 @@ function cmbCampos(pre, o) {
         '<input type="file" accept="image/*" capture="environment" style="display:none" onchange="cmbFoto(\'' + pre + '\',\'' + f[0] + '\',this)"></label>'; }).join('') + '</div></div>';
   return h;
 }
-function cmbTotal(pre) { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-pl')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(l * p * 100) / 100) : ''; }
+function cmbTotal(pre) { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-tt')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(p / l * 100) / 100) + ' por litro' : ''; cpbSuma(pre); }
 function cmbFoto(pre, k, inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
@@ -5646,13 +5710,12 @@ function cmbFoto(pre, k, inp) {
 async function cmbLeer(pre, o) {
   o = o || {}; var v = o.val || {}, d = {}, falta = function(t) { toast(t, 'r2'); var e = $id(pre + '-' + t[1]); return null; };
   d.LITROS = cmbNum($v(pre + '-lt')); if (!(d.LITROS > 0) || d.LITROS > 2000) { toast('Litros: un número mayor que 0', 'r2'); return null; }
-  d.PRECIO_LT = cmbNum($v(pre + '-pl')); if (!(d.PRECIO_LT > 0)) { toast('Falta el precio por litro', 'r2'); return null; }
   d.KM = cmbNum(String($v(pre + '-km')).replace(/\./g, '')); if (!(d.KM > 0)) { toast('Faltan los km del tablero', 'r2'); return null; }
   d.TIPO_COMB = $v(pre + '-tc'); if (!d.TIPO_COMB) { toast('Elegí el tipo de combustible', 'r2'); return null; }
   d.LLENO = $v(pre + '-ll'); if (d.LLENO === '') { toast('Marcá si llenó el tanque o no', 'r2'); return null; }
   d.ID_CHOFER = $v(pre + '-ch'); if (!d.ID_CHOFER) { toast('Elegí el chofer', 'r2'); return null; }
-  d.LUGAR = String($v(pre + '-lu')).trim(); if (d.LUGAR.length < 2) { toast('Falta la estación de servicio', 'r2'); return null; }
-  d.COMPROBANTE = String($v(pre + '-co')).trim(); if (!d.COMPROBANTE) { toast('Falta el N° de ticket', 'r2'); return null; }
+  var cp = cpbLeer(pre, { comb: 1 }); if (!cp) return null;
+  Object.keys(cp).forEach(function(k) { d[k] = cp[k]; }); d.LUGAR = cp.PROV_NOMBRE; d.COMPROBANTE = cp.NRO; d.PRECIO_LT = Math.round(cp.TOTAL / d.LITROS * 100) / 100;
   for (var i = 0; i < CMB_FOTOS.length; i++) { var k = CMB_FOTOS[i][0]; if (!CMB_F[pre + k] && !v['FOTO_' + k]) { toast('Falta la foto: ' + CMB_FOTOS[i][1].replace('📷 ', '').toLowerCase(), 'r2'); return null; } }
   for (var j = 0; j < CMB_FOTOS.length; j++) { var k2 = CMB_FOTOS[j][0];
     if (!CMB_F[pre + k2]) { d['FOTO_' + k2] = v['FOTO_' + k2]; continue; }
@@ -5682,7 +5745,7 @@ function cmbTramos(cargas, kmK, idK) {
 
 async function renderCargaCombustible() {
   var el=$id('page-carga-combustible');
-  var _stores=['vehiculos','carga_combustible','cajas','m_empleados'];
+  var _stores=['vehiculos','carga_combustible','cajas','m_empleados','proveedores'];
   var _b;
   if(isGsMode()){
     _b=await gsRun('gsBatchLoad',_stores);
@@ -5725,7 +5788,7 @@ async function renderCargaCombustible() {
     '<div class="fg"><label class="fl">Fecha *</label><input id="cb-fecha" class="fi" type="date" value="'+fechaISO(new Date())+'"/></div>'+
     '<div class="fg"><label class="fl">Hora de carga *</label><input id="cb-hora" class="fi" type="time" value="'+new Date().toTimeString().slice(0,5)+'"/></div>'+
     '<div class="fg"><label class="fl">Caja / forma de pago *</label><select id="cb-caja" class="fs"><option value="">Seleccionar caja</option>'+cajaOpts+'</select></div>'+
-    cmbCampos('cb',{choferes:empCh,kmPh:'Km del cuentakilómetros'})+
+    cmbCampos('cb',{choferes:empCh,kmPh:'Km del cuentakilómetros',provs:(_b['proveedores']||[]).filter(function(p){return String(p.ACTIVO)!=='0';}).map(function(p){return {T:p.PROVEEDOR||'',C:p.CUIT||''};})})+
     '<button class="btn btn-p btn-xl" style="width:100%;margin-top:12px;justify-content:center" onclick="confirmarCombustible()">Registrar Carga</button>'+
     '</div></div>'+
     '<div class="card"><div class="card-hd"><span class="card-title">Historial de Cargas</span>'+
@@ -5770,7 +5833,8 @@ async function confirmarCombustible() {
   try {
     var d = await cmbLeer('cb', { ref: pat }); if (!d) return;
     var r = await admGrabar('COMBUSTIBLE', { FECHA: $v('cb-fecha'), HORA: $v('cb-hora'), ID_VEHICULO: vehId, NRO_COMPROBANTE: d.COMPROBANTE, TIPO_COMBUSTIBLE: d.TIPO_COMB, ID_EMPLEADO: d.ID_CHOFER, ID_CAJA: caja,
-      LITROS: d.LITROS, KM_MEDIDOR: d.KM, PRECIO_LITRO: d.PRECIO_LT, LLENO: d.LLENO, LUGAR: d.LUGAR, FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK });
+      LITROS: d.LITROS, KM_MEDIDOR: d.KM, PRECIO_LITRO: d.PRECIO_LT, LLENO: d.LLENO, LUGAR: d.LUGAR, FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK,
+      TOTAL: String(d.TOTAL), TIPO_CPB: d.TIPO_CPB, PROV_NOMBRE: d.PROV_NOMBRE, PROV_CUIT: d.PROV_CUIT, NETO: String(d.NETO || ''), IVA: String(d.IVA || ''), IMP_COMB: String(d.IMP_COMB || ''), PERCEP: String(d.PERCEP || ''), OTROS_IMP: String(d.OTROS_IMP || '') });
     if (typeof _mcDel === 'function') { _mcDel('carga_combustible'); _mcDel('vehiculos'); }
     cmbLimpiar('cb');
     toast('Carga registrada — '+fmtN(d.LITROS)+' L — '+fmt(r.IMPORTE)+' · salió de la caja ✓','g');
@@ -20360,7 +20424,8 @@ async function flcGuardar() {
   var u = FLC_.d.UNIDADES.filter(function(x) { return String(x.ID) === String(eq); })[0], b = $id('flc-ok'); b.disabled = true; b.textContent = 'Guardando…';
   try {
     var d = await cmbLeer('flc', { ref: u ? u.IDENT : '' }); if (!d) return;
-    var o = { ID_EQUIPO: eq, FECHA: Date.now(), LITROS: String(d.LITROS), KM: String(d.KM), LLENO: d.LLENO, ID_CHOFER: d.ID_CHOFER, LUGAR: d.LUGAR, COMPROBANTE: d.COMPROBANTE, TIPO_COMB: d.TIPO_COMB, PRECIO_LT: String(d.PRECIO_LT), FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK };
+    var o = { ID_EQUIPO: eq, FECHA: Date.now(), LITROS: String(d.LITROS), KM: String(d.KM), LLENO: d.LLENO, ID_CHOFER: d.ID_CHOFER, LUGAR: d.LUGAR, COMPROBANTE: d.COMPROBANTE, TIPO_COMB: d.TIPO_COMB, PRECIO_LT: String(d.PRECIO_LT), FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK,
+      TOTAL: String(d.TOTAL), TIPO_CPB: d.TIPO_CPB, PROV_NOMBRE: d.PROV_NOMBRE, PROV_CUIT: d.PROV_CUIT, NETO: String(d.NETO || ''), IVA: String(d.IVA || ''), IMP_COMB: String(d.IMP_COMB || ''), PERCEP: String(d.PERCEP || ''), OTROS_IMP: String(d.OTROS_IMP || '') };
     var r = await flEnviar('gsFC_Cargar', o, 'Combustible ' + (u ? u.IDENT : '') + ': ' + o.LITROS + ' L con ' + o.KM + ' km');
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
     cmbLimpiar('flc');
@@ -20388,7 +20453,8 @@ function flcEditar(id) { var c = flcCarga(id); if (!c) return; var d = FLC_.d, u
     '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flce-ok" onclick="flcEditarOk(' + id + ')">Guardar</button></div>'); cmbTotal('flce'); }
 async function flcEditarOk(id) { var c = flcCarga(id), b = $id('flce-ok'); b.disabled = true;
   try { var dd = await cmbLeer('flce', { val: c, ref: c.IDENT }); if (!dd) return;
-    var r = await gsRun('gsFC_Cargar', { ID_CARGA: id, ID_EQUIPO: c.ID_EQUIPO, FECHA: c.FECHA, LITROS: String(dd.LITROS), KM: String(dd.KM), LLENO: dd.LLENO, ID_CHOFER: dd.ID_CHOFER, LUGAR: dd.LUGAR, COMPROBANTE: dd.COMPROBANTE, TIPO_COMB: dd.TIPO_COMB, PRECIO_LT: String(dd.PRECIO_LT), FOTO_SURT: dd.FOTO_SURT, FOTO_TAB: dd.FOTO_TAB, FOTO_TICK: dd.FOTO_TICK });
+    var r = await gsRun('gsFC_Cargar', { ID_CARGA: id, ID_EQUIPO: c.ID_EQUIPO, FECHA: c.FECHA, LITROS: String(dd.LITROS), KM: String(dd.KM), LLENO: dd.LLENO, ID_CHOFER: dd.ID_CHOFER, LUGAR: dd.LUGAR, COMPROBANTE: dd.COMPROBANTE, TIPO_COMB: dd.TIPO_COMB, PRECIO_LT: String(dd.PRECIO_LT), FOTO_SURT: dd.FOTO_SURT, FOTO_TAB: dd.FOTO_TAB, FOTO_TICK: dd.FOTO_TICK,
+      TOTAL: String(dd.TOTAL), TIPO_CPB: dd.TIPO_CPB, PROV_NOMBRE: dd.PROV_NOMBRE, PROV_CUIT: dd.PROV_CUIT, NETO: String(dd.NETO || ''), IVA: String(dd.IVA || ''), IMP_COMB: String(dd.IMP_COMB || ''), PERCEP: String(dd.PERCEP || ''), OTROS_IMP: String(dd.OTROS_IMP || '') });
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; } cmbLimpiar('flce'); closeModal(); toast('Carga ' + r.NRO + ' corregida ✓', 'g'); await renderCombustible();
   } catch (e) { toast(e.message, 'r2'); } finally { if (b) b.disabled = false; } }
 async function flcAnular(id) { var c = flcCarga(id); var m = await uiPedir('¿Por qué se anula la carga ' + c.NRO + '?', { obligatorio: true }); if (m === null) return;
