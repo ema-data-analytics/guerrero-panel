@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220263"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021730';
+var EMA_BUILD = '202612021745';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -20320,6 +20320,9 @@ function flcPintar() {
     '<div><label class="fl">Unidad *</label><select class="fs" id="flc-eq" onchange="FLC_.N.eq=this.value;flcPintar()">' + flcUniOpts(N.cli, N.eq, '— elegí la unidad —') + '</select>' + (ue ? '<div class="fl-ayu">Último km registrado: <b>' + flrN(ue.KM) + '</b>' + (ult ? ' · última carga ' + pcEsc(ult.NRO) + ' el ' + fmtD(ult.FECHA) + ' con ' + flrN(ult.KM) + ' km' : ' · primera carga: queda como punto de partida') + '</div>' : '') + '</div>' +
     cmbCampos('flc', { choferes: d.CHOFERES.filter(function(c) { return ue && String(c.C) === String(ue.ID_CLIENTE); }), kmPh: ue ? 'Último: ' + flrN(ue.KM) : 'Km del tablero' }) +
     '<div class="full"><button class="btn btn-p" style="min-height:50px;width:100%;font-size:16px" id="flc-ok" onclick="flcGuardar()">Guardar la carga</button></div></div></div></div>' : '';
+  if (d.PEND_UNI && d.PEND_UNI.length) h += '<div class="card mb3" style="border:2px solid #f59e0b"><div class="card-hd"><span class="card-title">🚚 Unidades nuevas para confirmar (' + d.PEND_UNI.length + ')</span><span class="tdim" style="font-size:12px">Las cargó la empresa desde la app: mirá las fotos de la unidad y de la cédula</span></div><div class="card-body"><div class="tw"><table style="font-size:12.5px"><thead><tr><th>Empresa</th><th>Unidad</th><th>Tipo</th><th>Marca y modelo</th><th>Km</th><th>Cargada</th><th></th></tr></thead><tbody>' +
+    d.PEND_UNI.map(function(u) { return '<tr><td>' + pcEsc(u.CLIENTE) + '</td><td><b>' + pcEsc(u.IDENT) + '</b></td><td>' + pcEsc(u.TIPO) + '</td><td>' + pcEsc(u.MARCA + ' ' + u.MODELO) + '</td><td class="mono">' + flrN(u.KM) + '</td><td style="font-size:11.5px">' + fmtD(u.FECHA) + '<br>' + pcEsc(u.POR) + '</td>' +
+      '<td style="white-space:nowrap">' + flBtn('btn-s', '📷 Fotos', 'uniVerFotos(' + u.FOTO_UNIDAD + ',' + u.FOTO_CEDULA + ',\'' + String(u.IDENT).replace(/'/g, '') + '\')') + (flPuede('EDITAR') ? flBtn('btn-p', '✓ Confirmar', 'uniConfirmar(' + u.ID + ',1)') + flBtn('btn-d', '✗ Rechazar', 'uniConfirmar(' + u.ID + ',0)') : '') + '</td></tr>'; }).join('') + '</tbody></table></div></div></div>';
   h += '<div class="card mb3"><div class="card-body"><div class="pc-otf">' +
     '<div class="fg" style="grid-column:span 2"><label class="fl">Empresa</label><select class="fs" data-filtro onchange="FLC_.F.cli=this.value;FLC_.F.eq=\'\';renderCombustible()">' + flpOpt(d.CLIENTES, F.cli, 'Todas') + '</select></div>' +
     '<div class="fg" style="grid-column:span 2"><label class="fl">Unidad</label><select class="fs" onchange="FLC_.F.eq=this.value;renderCombustible()">' + flcUniOpts(F.cli, F.eq, 'Todas') + '</select></div>' +
@@ -20334,10 +20337,22 @@ function flcPintar() {
   // grilla de cargas
   h += '<div class="card"><div class="card-hd"><span class="card-title">' + d.CARGAS.length + ' carga(s)</span></div><div class="card-body"><div class="tw pc-abm" data-noimp="1"><table style="font-size:12.5px"><thead><tr><th>N°</th><th>Fecha</th><th>Unidad</th><th class="tr">Litros</th><th class="tr">Km</th><th class="tr">Km del tramo</th><th class="tr">L/100 km</th><th>Chofer</th><th>Dónde</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' +
     (d.CARGAS.length ? d.CARGAS.map(function(c) { var an = c.ESTADO !== 'VIGENTE'; return '<tr' + (an ? ' style="opacity:.55"' : c.AVISO ? ' style="background:#fff7ed"' : '') + '><td class="mono">' + pcEsc(c.NRO) + '</td><td>' + fmtD(c.FECHA) + '</td><td><b>' + pcEsc(c.IDENT) + '</b></td><td class="tr">' + flcN(c.LITROS) + (c.LLENO ? '' : ' <span class="tdim">(parcial)</span>') + '</td><td class="tr">' + flrN(c.KM) + '</td><td class="tr">' + flcN(c.KM_T, 0) + '</td><td class="tr">' + (c.AVISO ? '<b style="color:#b45309">' + flcN(c.L100) + ' ⚠</b>' : flcN(c.L100)) + '</td><td>' + pcEsc(c.CHOFER || '—') + '</td><td>' + pcEsc(c.LUGAR || '—') + '</td><td>' + (an ? '<span class="fl-bd fl-a">Anulada</span>' : '<span class="fl-bd fl-v">Vigente</span>') + '</td>' +
-      '<td><div class="pc-acc">' + flBtn('btn-s', '👁 Ver', 'flcVer(' + c.ID_CARGA + ')') + flBtn('btn-s', '📷 Fotos', 'cmbVerFotos(\'' + (c.FOTO_SURT || '') + '\',\'' + (c.FOTO_TAB || '') + '\',\'' + (c.FOTO_TICK || '') + '\',\'' + c.NRO + ' · ' + String(c.IDENT).replace(/'/g, '') + '\')') + flBtn('btn-s', '🖨 PDF', 'flcPdfCarga(' + c.ID_CARGA + ')') + (!an && flPuede('EDITAR') ? flBtn('btn-s', '✏ Modificar', 'flcEditar(' + c.ID_CARGA + ')') : '') + (!an && flPuede('ANULAR') ? flBtn('btn-d', '⊘ Anular', 'flcAnular(' + c.ID_CARGA + ')') : '') + '</div></td></tr>'; }).join('')
+      '<td><div class="pc-acc">' + (c.SIN_CONF ? '<span class="badge b-orange" style="font-size:9px" title="La unidad la cargó la empresa y Vulcan todavía no la confirmó">unidad sin confirmar</span> ' : '') + flBtn('btn-s', '👁 Ver', 'flcVer(' + c.ID_CARGA + ')') + flBtn('btn-s', '📷 Fotos', 'cmbVerFotos(\'' + (c.FOTO_SURT || '') + '\',\'' + (c.FOTO_TAB || '') + '\',\'' + (c.FOTO_TICK || '') + '\',\'' + c.NRO + ' · ' + String(c.IDENT).replace(/'/g, '') + '\')') + flBtn('btn-s', '🖨 PDF', 'flcPdfCarga(' + c.ID_CARGA + ')') + (!an && flPuede('EDITAR') ? flBtn('btn-s', '✏ Modificar', 'flcEditar(' + c.ID_CARGA + ')') : '') + (!an && flPuede('ANULAR') ? flBtn('btn-d', '⊘ Anular', 'flcAnular(' + c.ID_CARGA + ')') : '') + '</div></td></tr>'; }).join('')
       : '<tr><td colspan="11" class="tc tdim" style="padding:14px">No hay cargas.</td></tr>') + '</tbody></table></div></div></div>';
   $id('fl-body').innerHTML = h;
   if (typeof gridPonerBotones_ === 'function') setTimeout(gridPonerBotones_, 30);
+}
+async function uniVerFotos(fu, fc, tit) {
+  showModal('<div class="mh"><span class="mt">📷 ' + pcEsc(tit) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">' +
+    '<div style="text-align:center"><b>La unidad</b><div id="univ-0" class="tdim">Cargando…</div></div><div style="text-align:center"><b>La cédula</b><div id="univ-1" class="tdim">Cargando…</div></div></div></div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button></div>');
+  [fu, fc].forEach(async function(id, i) { if (!id) { $id('univ-' + i).textContent = 'Sin foto'; return; } try { var r = await asImg('vt_as_img_get', { tok: SES.token, nid: Number(id) }); var el = $id('univ-' + i); if (el) el.innerHTML = r && r.ok ? '<img src="' + r.data + '" style="max-width:100%;max-height:60vh;border-radius:8px;cursor:zoom-in" onclick="pcVerImg(' + Number(id) + ')">' : 'No se pudo traer'; } catch (e) {} });
+}
+async function uniConfirmar(id, ok) {
+  var m = '';
+  if (!ok) { m = await uiPedir('¿Por qué se rechaza la unidad? (la empresa no la va a poder usar más)', { obligatorio: true }); if (m === null) return; }
+  else if (!(await uiConfirmar('¿Confirmás que la unidad es real? (miraste la foto de la unidad y la de la cédula)'))) return;
+  try { var r = await gsRun('gsUN_Confirmar', { ID_EQUIPO: id, OK: ok, MOTIVO: m }); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
+    toast(ok ? 'Unidad confirmada ✓' : 'Unidad rechazada', 'g'); await renderCombustible(); } catch (e) { toast(e.message, 'r2'); }
 }
 function flcCarga(id) { return FLC_.d.CARGAS.filter(function(c) { return c.ID_CARGA === id; })[0]; }
 async function flcGuardar() {

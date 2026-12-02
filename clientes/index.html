@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="../icono-vulcan-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
-<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220262"};</script>
+<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220263"};</script>
 <style>
 /* App de clientes de Vulcan: taller y ruta. Fondo claro de papel, encabezado grafito, naranja Vulcan para acciones, rojo solo para la emergencia */
 :root{--bg:#f3f3ef;--card:#fff;--line:#dcdcd5;--fg:#1d2024;--dim:#5d636b;--head:#23272c;--headfg:#f4f4f2;--headdim:#c9ccd1;
@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612021735';
+var APP_VER = '202612021745';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -335,12 +335,13 @@ function vComb() {
 }
 function cbPintar(eqSel) {
   var d = CB.d, h = cabecera('Combustible', 'Cada carga con las 3 fotos: surtidor, tablero y ticket') + '<div class="body">';
-  if (!d.UNIDADES.length) { $('vista').innerHTML = h + '<div class="card pad s">No hay unidades cargadas para combustible. Pedile a Vulcan que las dé de alta.</div></div>'; return; }
+  h += '<button class="btn btn-l" onclick="uniAlta()">➕ Agregar una unidad que no está</button>';
+  if (!d.UNIDADES.length) { $('vista').innerHTML = h + '<div class="card pad s">No hay unidades cargadas. Agregá la primera con el botón de arriba.</div></div>'; return; }
   if (!d.CHOFERES.length) h += '<div class="aviso g1" style="cursor:pointer" onclick="ir(\'cho\')"><i class="dot"></i><span><b>Primero cargá tus choferes.</b> El chofer es obligatorio en cada carga. Tocá acá para darlos de alta.</span></div>';
   var opt = function(l, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join(''); };
   var f = function(lab, html) { return '<div class="fld"><label>' + lab + ' *</label>' + html + '</div>'; };
   h += '<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="t">⛽ Nueva carga</div>' +
-    f('Unidad', '<select class="in" id="cb-eq" onchange="cbUni()">' + opt(d.UNIDADES.map(function(u) { return [u.ID, u.IDENT + (u.MM ? ' · ' + u.MM : '')]; }), '— elegí la unidad —') + '</select><div class="s" id="cb-ult"></div>') +
+    f('Unidad', '<select class="in" id="cb-eq" onchange="cbUni()">' + opt(d.UNIDADES.map(function(u) { return [u.ID, u.IDENT + (u.MM ? ' · ' + u.MM : '') + (u.PEND ? ' (sin confirmar por Vulcan)' : '')]; }), '— elegí la unidad —') + '</select><div class="s" id="cb-ult"></div>') +
     f('Litros', '<input class="in" id="cb-lt" inputmode="decimal" placeholder="Ej.: 380" oninput="cbTot()">') +
     f('Precio por litro ($)', '<input class="in" id="cb-pl" inputmode="decimal" placeholder="Ej.: 1450,50" oninput="cbTot()">') +
     '<div class="s" id="cb-tot" style="font-weight:700;color:var(--fg)"></div>' +
@@ -358,7 +359,7 @@ function cbPintar(eqSel) {
   h += '<div class="h2">Últimas cargas</div>' + (d.CARGAS.length ? '<div class="card">' + d.CARGAS.slice(0, 60).map(function(c) { var an = c.ESTADO !== 'VIGENTE';
     return '<div class="row"' + (an ? ' style="opacity:.5"' : '') + '><div class="rowb"><span class="t">' + esc(c.IDENT) + ' · ' + nf(c.LITROS) + ' L</span><span class="s num">' + fch(c.FECHA) + '</span></div>' +
       '<span class="s">' + nf(c.KM) + ' km · ' + (c.L100 !== '' ? String(c.L100).replace('.', ',') + ' L/100 km' : (c.LLENO ? 'punto de partida' : 'carga parcial')) + (c.TOTAL !== '' && c.TOTAL !== undefined ? ' · ' + cbPlata(c.TOTAL) : '') + (c.CHOFER ? ' · ' + esc(c.CHOFER) : '') + (c.LUGAR ? ' · ' + esc(c.LUGAR) : '') + (an ? ' · ANULADA' : '') + '</span>' +
-      (c.AVISO ? '<span class="s" style="color:var(--bad);font-weight:600">' + esc(c.AVISO) + '</span>' : '') +
+      (c.AVISO ? '<span class="s" style="color:var(--bad);font-weight:600">' + esc(c.AVISO) + '</span>' : '') + (c.SIN_CONF ? '<span class="s" style="color:var(--warn);font-weight:600">Unidad sin confirmar por Vulcan</span>' : '') +
       (c.FOTO_SURT || c.FOTO_TAB || c.FOTO_TICK ? '<button class="btn btn-l" style="height:38px;font-size:14px;margin-top:6px" onclick="cbVerFotos(' + (Number(c.FOTO_SURT) || 0) + ',' + (Number(c.FOTO_TAB) || 0) + ',' + (Number(c.FOTO_TICK) || 0) + ')">📷 Ver las fotos</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="card pad s">Todavía no hay cargas.</div>');
   $('vista').innerHTML = h + '</div>';
 }
@@ -406,6 +407,50 @@ function cbVerFotos(a, b, c) {
   $('vista').innerHTML = cabecera('Fotos de la carga', '', 'ir(\'' + vuelve + '\')') + '<div class="body">' + CB_FOTOS.map(function(x, i) { return '<div class="card pad"><div class="t">' + x[1] + '</div><div id="cbv-' + i + '" class="s" style="margin-top:6px">' + (ids[i] ? 'Cargando…' : 'Sin foto') + '</div></div>'; }).join('') + '</div>';
   ids.forEach(function(id, i) { if (!id) return; rpcImg('vt_as_img_get', { tok: CL.ses.token, nid: Number(id) }).then(function(r) { var el = $('cbv-' + i); if (el) el.innerHTML = r && r.ok ? '<img src="' + r.data + '" style="width:100%;border-radius:10px">' : 'No se pudo traer la foto'; }).catch(function() {}); });
 }
+
+// ── Agregar una unidad desde la app (02/12/2026): patente válida, no repetida, foto de la unidad y de la cédula; queda pendiente hasta que Vulcan la confirme ──
+var UA = { f: {}, id: {} };
+function uniAlta() {
+  UA = { f: {}, id: {} }; marcoVisible(false); window.scrollTo(0, 0);
+  var t = (CB.d && CB.d.TIPOS) || [];
+  var foto = function(k, tit, ayu) { return '<label id="ua-b-' + k + '" style="border:2px dashed #b8b8b0;border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;min-height:118px;display:flex;flex-direction:column;align-items:center;gap:3px"><b style="font-size:13.5px">📷 ' + tit + '</b><span class="s" style="font-size:11px">' + ayu + '</span><img id="ua-p-' + k + '" style="max-width:100%;max-height:70px;border-radius:6px;display:none" alt=""><span id="ua-s-' + k + '" class="s" style="font-size:11.5px;color:var(--bad)">Tocá para sacarla</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="uaFoto(\'' + k + '\',this)"></label>'; };
+  $('vista').innerHTML = cabecera('Agregar unidad', 'Vulcan la confirma mirando las fotos. Mientras tanto ya le podés cargar combustible.', 'ir(\'comb\')') + '<div class="body"><div class="card pad" style="display:flex;flex-direction:column;gap:12px">' +
+    '<div class="fld"><label>Patente *</label><input class="in" id="ua-dom" placeholder="AAA123 o AA123BB" autocapitalize="characters" style="text-transform:uppercase"></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="ua-sp" style="width:22px;height:22px" onchange="$(\'ua-chw\').style.display=this.checked?\'\':\'none\';$(\'ua-dom\').disabled=this.checked"> No tiene patente (máquina)</label>' +
+    '<div class="fld" id="ua-chw" style="display:none"><label>N° de chasis o de serie *</label><input class="in" id="ua-cha" autocapitalize="characters" style="text-transform:uppercase"></div>' +
+    '<div class="fld"><label>Tipo *</label><select class="in" id="ua-tipo"><option value="">— elegí —</option>' + t.map(function(x) { return '<option value="' + x.V + '">' + esc(x.T) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="fld"><label>Marca *</label><input class="in" id="ua-mar" placeholder="Ej.: Mercedes-Benz" autocapitalize="characters"></div>' +
+    '<div class="fld"><label>Modelo *</label><input class="in" id="ua-mod" placeholder="Ej.: Atron 1634" autocapitalize="characters"></div>' +
+    '<div class="fld"><label>Km actuales (u horas, si es máquina) *</label><input class="in" id="ua-km" inputmode="numeric"></div>' +
+    '<div class="fld"><label>Fotos * (las 2 son obligatorias)</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + foto('FOTO', 'La unidad', 'De frente, con la patente a la vista') + foto('CEDULA', 'La cédula', 'Tarjeta verde o azul, que se lea') + '</div></div>' +
+    '<div id="ua-er"></div><button class="btn btn-p" id="ua-ok" onclick="uaGuardar()">Guardar la unidad</button></div></div>';
+}
+function uaFoto(k, inp) {
+  var fl = inp.files && inp.files[0]; if (!fl) return;
+  var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
+    try { UA.f[k] = cbComprimir(im); delete UA.id[k]; var p = $('ua-p-' + k); p.src = UA.f[k]; p.style.display = 'block'; var s0 = $('ua-s-' + k); s0.textContent = '✓ Lista'; s0.style.color = 'var(--green)'; $('ua-b-' + k).style.borderColor = 'var(--green)'; } catch (e) { toast('No se pudo leer la foto'); }
+  }; im.src = rd.result; }; rd.readAsDataURL(fl);
+}
+function uaGuardar() {
+  var v = function(id) { return String($(id).value).trim(); }, er = $('ua-er'), b = $('ua-ok'), mal = function(t) { er.innerHTML = '<div class="err">' + esc(t) + '</div>'; toast(t, 4000); };
+  er.innerHTML = '';
+  var sp = $('ua-sp').checked, o = { SIN_PATENTE: sp ? 1 : 0, DOMINIO: v('ua-dom').toUpperCase().replace(/[^A-Z0-9]/g, ''), CHASIS: v('ua-cha').toUpperCase().replace(/[^A-Z0-9]/g, ''), ID_TIPO: v('ua-tipo'), MARCA: v('ua-mar'), MODELO: v('ua-mod'), KM: v('ua-km') };
+  if (!sp && !/^([A-Z]{3}[0-9]{3}|[A-Z]{2}[0-9]{3}[A-Z]{2})$/.test(o.DOMINIO)) return mal('La patente no es válida: tiene que ser AAA123 o AA123BB');
+  if (sp && o.CHASIS.length < 5) return mal('Cargá el N° de chasis o de serie');
+  if (!o.ID_TIPO) return mal('Elegí el tipo');
+  if (o.MARCA.length < 2) return mal('Falta la marca');
+  if (!o.MODELO) return mal('Falta el modelo');
+  if (!(cbNum(o.KM.replace(/\./g, '')) >= 0)) return mal('Faltan los km actuales');
+  if (!UA.f.FOTO) return mal('Falta la foto de la unidad con la patente');
+  if (!UA.f.CEDULA) return mal('Falta la foto de la cédula');
+  b.disabled = true; b.textContent = 'Subiendo las fotos…';
+  var ref = sp ? o.CHASIS : o.DOMINIO;
+  var sube = function(k, tipo) { if (UA.id[k]) return Promise.resolve(UA.id[k]); return rpcImg('vt_as_img_put', { tok: CL.ses.token, tipo: tipo, ref: ref, data: UA.f[k] }).then(function(r) { if (!r || !r.ok || !r.id) throw new Error('No se pudo subir la foto: ' + ((r && r.error) || 'sin señal') + '. Probá de nuevo cuando tengas señal.'); UA.id[k] = r.id; return r.id; }); };
+  sube('FOTO', 'UNI_FOTO').then(function(a) { o.FOTO_UNIDAD = a; return sube('CEDULA', 'UNI_CEDULA'); }).then(function(c) { o.FOTO_CEDULA = c; b.textContent = 'Guardando…'; return api('gsCLI_UnidadAlta', o); })
+    .then(function(r) { toast('Unidad ' + r.IDENT + ' agregada ✓ · Vulcan la va a confirmar', 4500); ir('comb'); })
+    .catch(function(e) { if (String(e.message) !== 'SESION') mal(e.message); b.disabled = false; b.textContent = 'Guardar la unidad'; });
+}
+
 // ── Mis choferes ──
 function vChoferes() {
   cargando('Mis choferes', '');
