@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "rel021220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021640';
+var EMA_BUILD = '202612021700';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -5600,9 +5600,89 @@ async function admGrabar(tipo, rec) {
 </script>
 
 <script>
+
+// ════════════════════════════════════════════════════════════════
+// CARGA DE COMBUSTIBLE ÚNICA (02/12/2026, Anibal): la MISMA carga para los vehículos de Vulcan (Gastos) y para la flota de los clientes.
+// Todo es obligatorio, sin excepción: litros, precio por litro, km del tablero, tipo de combustible, tanque lleno sí/no, chofer,
+// estación, N° de ticket y las 3 fotos (surtidor con litros e importe, tablero con los km, ticket). Las fotos necesitan señal.
+// ════════════════════════════════════════════════════════════════
+var CMB_F = {}, CMB_ID = {};
+var CMB_TIPOS = ['NAFTA', 'NAFTA PREMIUM', 'GNC', 'DIESEL', 'DIESEL PREMIUM'];
+var CMB_FOTOS = [['SURT', '📷 Surtidor', 'Los litros y el importe a la vista'], ['TAB', '📷 Tablero', 'Los km del cuentakilómetros'], ['TICK', '📷 Ticket', 'El ticket de la estación, que se lea']];
+function cmbNum(v) { var t = String(v == null ? '' : v).trim(); if (!t) return NaN; if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); }
+function cmbCampos(pre, o) {
+  o = o || {}; var v = o.val || {}, ch = o.choferes || [];
+  CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; });
+  var opt = function(l, sel, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + pcEsc(x.V) + '"' + (String(x.V) === String(sel) ? ' selected' : '') + '>' + pcEsc(x.T) + '</option>'; }).join(''); };
+  var c = function(lab, html) { return '<div class="fg"><label class="fl">' + lab + ' *</label>' + html + '</div>'; };
+  var h = c('Litros', '<input class="fi" id="' + pre + '-lt" inputmode="decimal" placeholder="Ej.: 380" value="' + pcEsc(v.LITROS || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
+    c('Precio por litro ($)', '<input class="fi" id="' + pre + '-pl" inputmode="decimal" placeholder="Ej.: 1450,50" value="' + pcEsc(v.PRECIO_LT || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
+    '<div class="fg"><label class="fl">Total</label><input class="fi" id="' + pre + '-tot" readonly style="font-weight:700;background:#fef2f2"></div>' +
+    c('Km del tablero', '<input class="fi" id="' + pre + '-km" inputmode="numeric" placeholder="' + pcEsc(o.kmPh || 'Km del cuentakilómetros') + '" value="' + pcEsc(v.KM || '') + '">') +
+    c('Tipo de combustible', '<select class="fs" id="' + pre + '-tc">' + opt(CMB_TIPOS.map(function(t) { return { V: t, T: t }; }), v.TIPO_COMB || '', '— elegí —') + '</select>') +
+    c('¿Llenó el tanque?', '<select class="fs" id="' + pre + '-ll">' + opt([{ V: '1', T: 'Sí, tanque lleno' }, { V: '0', T: 'No, carga parcial' }], v.LLENO === undefined || v.LLENO === '' ? '' : String(v.LLENO), '— elegí —') + '</select>') +
+    c('Chofer', '<select class="fs" id="' + pre + '-ch">' + opt(ch, v.ID_CHOFER || '', ch.length ? '— elegí el chofer —' : '— no hay choferes cargados —') + '</select>') +
+    c('Estación de servicio', '<input class="fi" id="' + pre + '-lu" placeholder="Ej.: YPF Ruta 9 Güemes" value="' + pcEsc(v.LUGAR || '') + '">') +
+    c('N° de ticket', '<input class="fi" id="' + pre + '-co" value="' + pcEsc(v.COMPROBANTE || '') + '">');
+  h += '<div class="full fg" style="grid-column:1/-1"><label class="fl">Fotos * (las 3 son obligatorias)</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">' +
+    CMB_FOTOS.map(function(f) { var ya = v['FOTO_' + f[0]];
+      return '<label style="border:2px dashed #94a3b8;border-radius:10px;padding:8px;text-align:center;cursor:pointer;display:block;min-height:120px" id="' + pre + '-b-' + f[0] + '"><b>' + f[1] + '</b><div class="tdim" style="font-size:11.5px">' + f[2] + '</div>' +
+        '<img id="' + pre + '-p-' + f[0] + '" style="max-width:100%;max-height:110px;margin-top:6px;border-radius:6px;display:none" alt="">' +
+        '<div id="' + pre + '-s-' + f[0] + '" style="font-size:12px;margin-top:4px;color:' + (ya ? '#15803d' : '#b91c1c') + '">' + (ya ? '✓ Ya tiene foto (tocá para cambiarla)' : 'Tocá para sacar la foto') + '</div>' +
+        '<input type="file" accept="image/*" capture="environment" style="display:none" onchange="cmbFoto(\'' + pre + '\',\'' + f[0] + '\',this)"></label>'; }).join('') + '</div></div>';
+  return h;
+}
+function cmbTotal(pre) { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-pl')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(l * p * 100) / 100) : ''; }
+function cmbFoto(pre, k, inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
+    try { CMB_F[pre + k] = asComprimir(im, 1600, 0.72); delete CMB_ID[pre + k];
+      var p = $id(pre + '-p-' + k); if (p) { p.src = CMB_F[pre + k]; p.style.display = 'block'; }
+      var s0 = $id(pre + '-s-' + k); if (s0) { s0.textContent = '✓ Foto lista'; s0.style.color = '#15803d'; }
+      var b = $id(pre + '-b-' + k); if (b) b.style.borderColor = '#16a34a';
+    } catch (e) { toast('No se pudo leer la foto: ' + e.message, 'r2'); } }; im.src = rd.result; }; rd.readAsDataURL(f);
+}
+// Valida todo, sube las fotos nuevas y devuelve los datos de la carga (o null si falta algo)
+async function cmbLeer(pre, o) {
+  o = o || {}; var v = o.val || {}, d = {}, falta = function(t) { toast(t, 'r2'); var e = $id(pre + '-' + t[1]); return null; };
+  d.LITROS = cmbNum($v(pre + '-lt')); if (!(d.LITROS > 0) || d.LITROS > 2000) { toast('Litros: un número mayor que 0', 'r2'); return null; }
+  d.PRECIO_LT = cmbNum($v(pre + '-pl')); if (!(d.PRECIO_LT > 0)) { toast('Falta el precio por litro', 'r2'); return null; }
+  d.KM = cmbNum(String($v(pre + '-km')).replace(/\./g, '')); if (!(d.KM > 0)) { toast('Faltan los km del tablero', 'r2'); return null; }
+  d.TIPO_COMB = $v(pre + '-tc'); if (!d.TIPO_COMB) { toast('Elegí el tipo de combustible', 'r2'); return null; }
+  d.LLENO = $v(pre + '-ll'); if (d.LLENO === '') { toast('Marcá si llenó el tanque o no', 'r2'); return null; }
+  d.ID_CHOFER = $v(pre + '-ch'); if (!d.ID_CHOFER) { toast('Elegí el chofer', 'r2'); return null; }
+  d.LUGAR = String($v(pre + '-lu')).trim(); if (d.LUGAR.length < 2) { toast('Falta la estación de servicio', 'r2'); return null; }
+  d.COMPROBANTE = String($v(pre + '-co')).trim(); if (!d.COMPROBANTE) { toast('Falta el N° de ticket', 'r2'); return null; }
+  for (var i = 0; i < CMB_FOTOS.length; i++) { var k = CMB_FOTOS[i][0]; if (!CMB_F[pre + k] && !v['FOTO_' + k]) { toast('Falta la foto: ' + CMB_FOTOS[i][1].replace('📷 ', '').toLowerCase(), 'r2'); return null; } }
+  for (var j = 0; j < CMB_FOTOS.length; j++) { var k2 = CMB_FOTOS[j][0];
+    if (!CMB_F[pre + k2]) { d['FOTO_' + k2] = v['FOTO_' + k2]; continue; }
+    if (!CMB_ID[pre + k2]) {
+      var up; try { up = await asImg('vt_as_img_put', { tok: SES.token, tipo: 'COMB_' + k2, ref: String(o.ref || 'combustible').substring(0, 60), data: CMB_F[pre + k2] }); } catch (e) { up = { ok: false, error: e.message }; }
+      if (!up || !up.ok || !up.id) { toast('No se pudo subir la foto (' + CMB_FOTOS[j][1].replace('📷 ', '').toLowerCase() + '): ' + ((up && up.error) || 'sin señal') + '. Probá de nuevo cuando tengas señal.', 'r2'); return null; }
+      CMB_ID[pre + k2] = up.id; }
+    d['FOTO_' + k2] = CMB_ID[pre + k2]; }
+  return d;
+}
+function cmbLimpiar(pre) { CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; }); }
+// Las 3 fotos de una carga
+async function cmbVerFotos(fs, ft, fk, tit) {
+  var ids = [fs, ft, fk];
+  showModal('<div class="mh"><span class="mt">📷 ' + pcEsc(tit || 'Fotos de la carga') + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
+    CMB_FOTOS.map(function(f, i) { return '<div style="text-align:center"><b>' + f[1].replace('📷 ', '') + '</b><div id="cmbv-' + i + '" class="tdim" style="font-size:12px;margin-top:6px">' + (ids[i] ? 'Cargando…' : 'Sin foto (carga anterior al 02/12/2026)') + '</div></div>'; }).join('') + '</div></div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button></div>');
+  for (var i = 0; i < 3; i++) { if (!ids[i]) continue; try { var r = await asImg('vt_as_img_get', { tok: SES.token, nid: Number(ids[i]) }); var el = $id('cmbv-' + i); if (el) el.innerHTML = r && r.ok ? '<img src="' + r.data + '" style="max-width:100%;max-height:60vh;border-radius:8px;cursor:zoom-in" onclick="pcVerImg(' + Number(ids[i]) + ')">' : 'No se pudo traer la foto'; } catch (e) {} }
+}
+// Consumo por tramo (igual que en la flota): litros desde el tanque lleno anterior / km recorridos × 100
+function cmbTramos(cargas, kmK, idK) {
+  var l = cargas.slice().sort(function(a, b) { return (Number(a[kmK]) || 0) - (Number(b[kmK]) || 0) || (Number(a.FECHA) || 0) - (Number(b.FECHA) || 0) || (Number(a[idK]) || 0) - (Number(b[idK]) || 0); });
+  var base = null, acc = 0, out = {};
+  l.forEach(function(c) { acc += Number(c.LITROS) || 0; var lleno = c.LLENO === '' || c.LLENO === undefined || c.LLENO === null || Number(c.LLENO) === 1;
+    if (lleno) { var km = Number(c[kmK]) || 0; if (base !== null && km > base) out[c[idK]] = { KM_T: km - base, L100: Math.round(acc / (km - base) * 1000) / 10 }; base = km; acc = 0; } });
+  return out;
+}
+
 async function renderCargaCombustible() {
   var el=$id('page-carga-combustible');
-  var _stores=['vehiculos','carga_combustible','cajas'];
+  var _stores=['vehiculos','carga_combustible','cajas','m_empleados'];
   var _b;
   if(isGsMode()){
     _b=await gsRun('gsBatchLoad',_stores);
@@ -5611,6 +5691,7 @@ async function renderCargaCombustible() {
     _b={}; _stores.forEach(function(s,i){_b[s]=_pa[i];});
   }
   var vehiculos=_b['vehiculos']||[], cargas=_b['carga_combustible']||[], cajasC=_b['cajas']||[];
+  var empCh=(_b['m_empleados']||[]).filter(function(e){return String(e.ACTIVO)!=='0'&&String(e.ACTIVO).toUpperCase()!=='NO';}).map(function(e){return {V:e.ID_EMPLEADO,T:((e.APELLIDO||'')+' '+(e.NOMBRE||'')).trim()};}).sort(function(a,b){return a.T.localeCompare(b.T);});
   var sorted=cargas.slice().sort(function(a,b){return (b.FECHA||0)-(a.FECHA||0);});
   var vehOpts=vehiculos.map(function(v){return '<option value="'+v.ID_VEHICULO+'" data-patente="'+(v.PATENTE||'')+'" data-tipo="'+(v.TIPO||'')+'" data-km="'+(v.KM_ACTUAL||0)+'">'+v.PATENTE+' — '+v.TIPO+' ('+v.MARCA+' '+v.MODELO+')</option>';}).join('');
   var cajaOpts=cajasC.map(function(c){return '<option value="'+c.ID_CAJA+'">'+c.CAJA_DESC+'</option>';}).join('');
@@ -5638,22 +5719,13 @@ async function renderCargaCombustible() {
     '<div class="page-sub">REGISTRO DE CARGAS POR VEHÍCULO</div></div></div>'+
     '<div class="content"><div style="display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start">'+
     '<div class="card"><div class="card-hd"><span class="card-title">Nueva Carga</span></div><div class="card-body">'+
-    '<div class="fr"><div class="fg"><label class="fl">Vehículo *</label>'+
+    '<div class="al al-b" style="font-size:12px;margin-bottom:8px">Es la misma carga que la de la flota de los clientes: todo es obligatorio y van las 3 fotos.</div>'+
+    '<div class="fg"><label class="fl">Vehículo *</label>'+
     '<select id="cb-veh" class="fs" onchange="autoFillVehiculo()"><option value="">Seleccionar</option>'+vehOpts+'</select></div>'+
-    '<div class="fg"><label class="fl">Fecha *</label><input id="cb-fecha" class="fi" type="date" value="'+fechaISO(new Date())+'"/></div></div>'+
-    '<div class="fr"><div class="fg"><label class="fl">N° Comprobante</label><input id="cb-nro" class="fi" placeholder="Ej: C-0001"/></div>'+
-    '<div class="fg"><label class="fl">Hora de Carga</label><input id="cb-hora" class="fi" type="time" value="'+new Date().toTimeString().slice(0,5)+'"/></div></div>'+
-    '<div class="fr"><div class="fg"><label class="fl">Tipo de Combustible *</label>'+
-    '<select id="cb-tipo" class="fs"><option value="NAFTA">NAFTA</option><option value="NAFTA PREMIUM">NAFTA PREMIUM</option><option value="GNC">GNC</option><option value="DIESEL">DIESEL</option><option value="DIESEL PREMIUM">DIESEL PREMIUM</option></select></div>'+
-    '<div class="fg"><label class="fl">Chofer</label><input id="cb-chofer" class="fi" placeholder="Nombre del chofer" value="'+sesNom+'"/></div></div>'+
-    '<div class="fg"><label class="fl">Caja / Forma de Pago</label>'+
-    '<select id="cb-caja" class="fs"><option value="">Seleccionar caja</option>'+cajaOpts+'</select></div>'+
-    '<div class="fr3">'+
-    '<div class="fg"><label class="fl">Litros *</label><input id="cb-litros" class="fi" type="number" min="0.01" step="0.01" placeholder="0.00" oninput="calcCombustible()"/></div>'+
-    '<div class="fg"><label class="fl">Precio por Litro ($)</label><input id="cb-precio" class="fi" type="number" min="0" step="0.01" placeholder="0.00" oninput="calcCombustible()"/></div>'+
-    '<div class="fg"><label class="fl">Total ($)</label><input id="cb-total" class="fi" readonly style="background:#fef2f2;font-weight:700;color:var(--danger)"/></div></div>'+
-    '<div class="fg"><label class="fl">KM del Medidor *</label><input id="cb-km" class="fi" type="number" min="0" placeholder="KM actual del odómetro"/></div>'+
-    '<div class="al al-b" style="font-size:12px">El KM del medidor es el que marca el instrumento al momento de la carga.</div>'+
+    '<div class="fg"><label class="fl">Fecha *</label><input id="cb-fecha" class="fi" type="date" value="'+fechaISO(new Date())+'"/></div>'+
+    '<div class="fg"><label class="fl">Hora de carga *</label><input id="cb-hora" class="fi" type="time" value="'+new Date().toTimeString().slice(0,5)+'"/></div>'+
+    '<div class="fg"><label class="fl">Caja / forma de pago *</label><select id="cb-caja" class="fs"><option value="">Seleccionar caja</option>'+cajaOpts+'</select></div>'+
+    cmbCampos('cb',{choferes:empCh,kmPh:'Km del cuentakilómetros'})+
     '<button class="btn btn-p btn-xl" style="width:100%;margin-top:12px;justify-content:center" onclick="confirmarCombustible()">Registrar Carga</button>'+
     '</div></div>'+
     '<div class="card"><div class="card-hd"><span class="card-title">Historial de Cargas</span>'+
@@ -5664,10 +5736,10 @@ async function renderCargaCombustible() {
     '</div><input id="flt-buscar-comb" class="fi" style="width:200px" placeholder="Buscar..." oninput="combRefreshHist()"/></div>'+
     '<div class="fbar" id="pag-nav-comb" style="padding:6px 0"></div>'+
     '<div class="tw"><table id="tbl-comb" style="font-size:12px"><thead><tr>'+
-    '<th>Fecha</th><th>Hora</th><th>Vehículo</th><th>Tipo</th><th>Chofer</th><th>Litros</th><th>KM</th><th class="tr">Total</th><th>Estado</th><th></th>'+
+    '<th>Fecha</th><th>Hora</th><th>Vehículo</th><th>Tipo</th><th>Chofer</th><th>Litros</th><th>KM</th><th>Consumo</th><th class="tr">Total</th><th>Estado</th><th></th>'+
     '</tr></thead><tbody id="comb-hist-body">'+(filas||'<tr><td colspan="10" class="tc tdim" style="padding:16px">Sin cargas.</td></tr>')+'</tbody>'+
     '<tfoot><tr><td colspan="5" style="font-weight:700">TOTALES</td>'+
-    '<td id="comb-tot-l" class="mono tc" style="font-weight:700">'+fmtN(totalL)+' L</td><td></td>'+
+    '<td id="comb-tot-l" class="mono tc" style="font-weight:700">'+fmtN(totalL)+' L</td><td></td><td></td>'+
     '<td id="comb-tot-t" class="mono tr" style="font-weight:700">'+fmt(totalT)+'</td><td colspan="2"></td></tr></tfoot>'+
     '</table></div></div>'+
     '</div></div>';
@@ -5688,19 +5760,22 @@ function calcCombustible() {
 }
 
 async function confirmarCombustible() {
-  // 01/11/2026: la carga de combustible mueve la caja y entra en los egresos (servidor: gsADM_Grabar COMBUSTIBLE)
-  const vehId = $v('cb-veh'); if (!vehId) { toast('Seleccionar vehículo','r2'); return; }
-  const litros = $vf('cb-litros'); const km = $vi('cb-km');
-  if (!litros || !km) { toast('Completar litros y KM','r2'); return; }
-  const precio = $vf('cb-precio'); if (!(precio > 0)) { toast('Falta el precio del litro','r2'); return; }
-  const caja = $v('cb-caja'); if (!caja) { toast('Elegí de qué caja sale la plata','r2'); return; }
+  // 02/12/2026: misma carga que la flota (todo obligatorio y 3 fotos); mueve la caja y entra en los egresos (servidor: gsADM_Grabar COMBUSTIBLE)
+  var vehId = $v('cb-veh'); if (!vehId) { toast('Seleccionar vehículo','r2'); return; }
+  if (!$v('cb-fecha')) { toast('Falta la fecha','r2'); return; }
+  if (!$v('cb-hora')) { toast('Falta la hora de la carga','r2'); return; }
+  var caja = $v('cb-caja'); if (!caja) { toast('Elegí de qué caja sale la plata','r2'); return; }
+  var sel = $id('cb-veh'), pat = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].getAttribute('data-patente') : '';
+  var btn = document.querySelector('[onclick="confirmarCombustible()"]'); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
-    const r = await admGrabar('COMBUSTIBLE', { FECHA: $v('cb-fecha'), HORA: $v('cb-hora'), ID_VEHICULO: vehId, NRO_COMPROBANTE: $v('cb-nro'), TIPO_COMBUSTIBLE: $v('cb-tipo') || 'NAFTA',
-      CHOFER: ($v('cb-chofer') || '').trim(), ID_CAJA: caja, LITROS: litros, KM_MEDIDOR: km, PRECIO_LITRO: precio });
+    var d = await cmbLeer('cb', { ref: pat }); if (!d) return;
+    var r = await admGrabar('COMBUSTIBLE', { FECHA: $v('cb-fecha'), HORA: $v('cb-hora'), ID_VEHICULO: vehId, NRO_COMPROBANTE: d.COMPROBANTE, TIPO_COMBUSTIBLE: d.TIPO_COMB, ID_EMPLEADO: d.ID_CHOFER, ID_CAJA: caja,
+      LITROS: d.LITROS, KM_MEDIDOR: d.KM, PRECIO_LITRO: d.PRECIO_LT, LLENO: d.LLENO, LUGAR: d.LUGAR, FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK });
     if (typeof _mcDel === 'function') { _mcDel('carga_combustible'); _mcDel('vehiculos'); }
-    toast('Carga registrada — '+fmtN(litros)+' L — '+fmt(r.IMPORTE)+' · salió de la caja ✓','g');
+    cmbLimpiar('cb');
+    toast('Carga registrada — '+fmtN(d.LITROS)+' L — '+fmt(r.IMPORTE)+' · salió de la caja ✓','g');
     renderCargaCombustible();
-  } catch(e) { toast('Error: '+e.message,'r2'); }
+  } catch(e) { toast('Error: '+e.message,'r2'); } finally { if (btn) { btn.disabled = false; btn.textContent = 'Registrar Carga'; } }
 }
 
 async function combRefreshHist() {
@@ -5713,6 +5788,8 @@ async function combRefreshHist() {
   var buscar=($id('flt-buscar-comb')||{}).value||'';
   var fil=fechaFiltrar(todos,'FECHA',desde,hasta);
   if(buscar){var bq=buscar.toLowerCase();fil=fil.filter(function(cg){return ((cg.PATENTE||'')+(cg.CHOFER||'')).toLowerCase().indexOf(bq)!==-1;});}
+  var porV={}, tram={}; todos.forEach(function(c){ if(c.ESTADO_COMB==='ANULADO')return; (porV[c.ID_VEHICULO]=porV[c.ID_VEHICULO]||[]).push(c); });
+  Object.keys(porV).forEach(function(k){ var t=cmbTramos(porV[k],'KM_MEDIDOR','ID_CARGA_COMB'); Object.keys(t).forEach(function(i){ tram[i]=t[i]; }); });
   pagInit('comb',fil,50);
   if(cnt) cnt.textContent=fil.length+' registros';
   var totL=$id('comb-tot-l'), totT=$id('comb-tot-t');
@@ -5720,7 +5797,7 @@ async function combRefreshHist() {
   if(totT) totT.textContent=fmt(fil.reduce(function(s,c){return s+(c.TOTAL||0);},0));
   window['_pagRender_comb']=function(){
     var pag=pagGet('comb');
-    if(!pag.length){tbody.innerHTML='<tr><td colspan="10" class="tc tdim" style="padding:16px">Sin cargas en el periodo.</td></tr>';pagNav('comb',tbody,window['_pagRender_comb']);return;}
+    if(!pag.length){tbody.innerHTML='<tr><td colspan="11" class="tc tdim" style="padding:16px">Sin cargas en el periodo.</td></tr>';pagNav('comb',tbody,window['_pagRender_comb']);return;}
     tbody.innerHTML=pag.map(function(cg){
       var an=cg.ESTADO_COMB==='ANULADO';
       return '<tr'+(an?' style="opacity:0.5;text-decoration:line-through"':'')+'>'+
@@ -5731,9 +5808,11 @@ async function combRefreshHist() {
         '<td class="tdim" style="font-size:11px">'+(cg.CHOFER||'-')+'</td>'+
         '<td class="mono tc">'+fmtN(cg.LITROS)+' L</td>'+
         '<td class="mono tc">'+fmtN(cg.KM_MEDIDOR)+' km</td>'+
+        '<td class="mono tc" style="font-size:11px">'+(tram[cg.ID_CARGA_COMB]?String(tram[cg.ID_CARGA_COMB].L100).replace('.',',')+' L/100 km<br><span class="tdim">'+fmtN(tram[cg.ID_CARGA_COMB].KM_T)+' km</span>':'<span class="tdim">'+(an?'':'punto de partida')+'</span>')+'</td>'+
         '<td class="mono tr tred">'+fmt(cg.TOTAL||0)+'</td>'+
         '<td><span class="badge '+(an?'b-red':'b-green')+'" style="font-size:9px">'+(an?'ANULADO':'OK')+'</span></td>'+
         '<td style="white-space:nowrap">'+
+        '<button class="btn btn-xs btn-s" title="Fotos de la carga" onclick="cmbVerFotos(\''+(cg.FOTO_SURT||'')+'\',\''+(cg.FOTO_TAB||'')+'\',\''+(cg.FOTO_TICK||'')+'\',\''+String(cg.PATENTE||'').replace(/'/g,'')+' · '+fmtD(cg.FECHA)+'\')">📷</button> '+
         (an?'':'<button class="btn btn-xs btn-d" onclick="combAnular(\'' +cg.ID_CARGA_COMB+ '\')"><i class="fas fa-ban"></i></button>')+
         '</td></tr>';
     }).join('');
@@ -20236,15 +20315,10 @@ function flcPintar() {
   var d = FLC_.d, F = FLC_.F, N = FLC_.N, ue = d.UNIDADES.filter(function(u) { return String(u.ID) === String(N.eq); })[0];
   var ult = N.eq ? d.CARGAS.filter(function(c) { return String(c.ID_EQUIPO) === String(N.eq) && c.ESTADO === 'VIGENTE'; }).sort(function(a, b) { return b.FECHA - a.FECHA; })[0] : null;
   var falta = d.P.TRAMO === '' || d.P.UNIDAD === '';
-  var h = flPuede('AGREGAR') ? '<div class="card mb3"><div class="card-hd"><span class="card-title">⛽ Cargar combustible</span><span class="tdim" style="font-size:12px">Sin señal se guarda en el celular y se envía sola</span></div><div class="card-body"><div class="fl-frm">' +
+  var h = flPuede('AGREGAR') ? '<div class="card mb3"><div class="card-hd"><span class="card-title">⛽ Cargar combustible</span><span class="tdim" style="font-size:12px">Todo es obligatorio y van las 3 fotos (necesitan señal)</span></div><div class="card-body"><div class="fl-frm">' +
     '<div><label class="fl">Empresa</label><select class="fs" id="flc-cli" onchange="FLC_.N.cli=this.value;FLC_.N.eq=\'\';flcPintar()">' + flpOpt(d.CLIENTES, N.cli, '— elegí —') + '</select></div>' +
     '<div><label class="fl">Unidad *</label><select class="fs" id="flc-eq" onchange="FLC_.N.eq=this.value;flcPintar()">' + flcUniOpts(N.cli, N.eq, '— elegí la unidad —') + '</select>' + (ue ? '<div class="fl-ayu">Último km registrado: <b>' + flrN(ue.KM) + '</b>' + (ult ? ' · última carga ' + pcEsc(ult.NRO) + ' el ' + fmtD(ult.FECHA) + ' con ' + flrN(ult.KM) + ' km' : ' · primera carga: queda como punto de partida') + '</div>' : '') + '</div>' +
-    '<div><label class="fl">Litros *</label><input class="fi" id="flc-lt" inputmode="decimal" placeholder="Ej.: 380"></div>' +
-    '<div><label class="fl">Km del camión (tablero) *</label><input class="fi" id="flc-km" inputmode="numeric" placeholder="' + (ue ? flrN(ue.KM) : '') + '"></div>' +
-    '<div><label class="fl">Chofer</label><select class="fs" id="flc-ch"><option value="">— sin chofer —</option>' + d.CHOFERES.filter(function(c) { return ue && String(c.C) === String(ue.ID_CLIENTE); }).map(function(c) { return '<option value="' + c.V + '">' + pcEsc(c.T) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="fl">Dónde cargó</label><input class="fi" id="flc-lu" placeholder="Estación o base"></div>' +
-    '<div><label class="fl">N° de ticket o comprobante</label><input class="fi" id="flc-co"></div>' +
-    '<div style="display:flex;align-items:end;gap:8px"><label style="display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px"><input type="checkbox" id="flc-ll" style="width:22px;height:22px"' + (N.lleno ? ' checked' : '') + ' onchange="FLC_.N.lleno=this.checked?1:0"> Llenó el tanque</label></div>' +
+    cmbCampos('flc', { choferes: d.CHOFERES.filter(function(c) { return ue && String(c.C) === String(ue.ID_CLIENTE); }), kmPh: ue ? 'Último: ' + flrN(ue.KM) : 'Km del tablero' }) +
     '<div class="full"><button class="btn btn-p" style="min-height:50px;width:100%;font-size:16px" id="flc-ok" onclick="flcGuardar()">Guardar la carga</button></div></div></div></div>' : '';
   h += '<div class="card mb3"><div class="card-body"><div class="pc-otf">' +
     '<div class="fg" style="grid-column:span 2"><label class="fl">Empresa</label><select class="fs" data-filtro onchange="FLC_.F.cli=this.value;FLC_.F.eq=\'\';renderCombustible()">' + flpOpt(d.CLIENTES, F.cli, 'Todas') + '</select></div>' +
@@ -20260,27 +20334,30 @@ function flcPintar() {
   // grilla de cargas
   h += '<div class="card"><div class="card-hd"><span class="card-title">' + d.CARGAS.length + ' carga(s)</span></div><div class="card-body"><div class="tw pc-abm" data-noimp="1"><table style="font-size:12.5px"><thead><tr><th>N°</th><th>Fecha</th><th>Unidad</th><th class="tr">Litros</th><th class="tr">Km</th><th class="tr">Km del tramo</th><th class="tr">L/100 km</th><th>Chofer</th><th>Dónde</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>' +
     (d.CARGAS.length ? d.CARGAS.map(function(c) { var an = c.ESTADO !== 'VIGENTE'; return '<tr' + (an ? ' style="opacity:.55"' : c.AVISO ? ' style="background:#fff7ed"' : '') + '><td class="mono">' + pcEsc(c.NRO) + '</td><td>' + fmtD(c.FECHA) + '</td><td><b>' + pcEsc(c.IDENT) + '</b></td><td class="tr">' + flcN(c.LITROS) + (c.LLENO ? '' : ' <span class="tdim">(parcial)</span>') + '</td><td class="tr">' + flrN(c.KM) + '</td><td class="tr">' + flcN(c.KM_T, 0) + '</td><td class="tr">' + (c.AVISO ? '<b style="color:#b45309">' + flcN(c.L100) + ' ⚠</b>' : flcN(c.L100)) + '</td><td>' + pcEsc(c.CHOFER || '—') + '</td><td>' + pcEsc(c.LUGAR || '—') + '</td><td>' + (an ? '<span class="fl-bd fl-a">Anulada</span>' : '<span class="fl-bd fl-v">Vigente</span>') + '</td>' +
-      '<td><div class="pc-acc">' + flBtn('btn-s', '👁 Ver', 'flcVer(' + c.ID_CARGA + ')') + flBtn('btn-s', '🖨 PDF', 'flcPdfCarga(' + c.ID_CARGA + ')') + (!an && flPuede('EDITAR') ? flBtn('btn-s', '✏ Modificar', 'flcEditar(' + c.ID_CARGA + ')') : '') + (!an && flPuede('ANULAR') ? flBtn('btn-d', '⊘ Anular', 'flcAnular(' + c.ID_CARGA + ')') : '') + '</div></td></tr>'; }).join('')
+      '<td><div class="pc-acc">' + flBtn('btn-s', '👁 Ver', 'flcVer(' + c.ID_CARGA + ')') + flBtn('btn-s', '📷 Fotos', 'cmbVerFotos(\'' + (c.FOTO_SURT || '') + '\',\'' + (c.FOTO_TAB || '') + '\',\'' + (c.FOTO_TICK || '') + '\',\'' + c.NRO + ' · ' + String(c.IDENT).replace(/'/g, '') + '\')') + flBtn('btn-s', '🖨 PDF', 'flcPdfCarga(' + c.ID_CARGA + ')') + (!an && flPuede('EDITAR') ? flBtn('btn-s', '✏ Modificar', 'flcEditar(' + c.ID_CARGA + ')') : '') + (!an && flPuede('ANULAR') ? flBtn('btn-d', '⊘ Anular', 'flcAnular(' + c.ID_CARGA + ')') : '') + '</div></td></tr>'; }).join('')
       : '<tr><td colspan="11" class="tc tdim" style="padding:14px">No hay cargas.</td></tr>') + '</tbody></table></div></div></div>';
   $id('fl-body').innerHTML = h;
   if (typeof gridPonerBotones_ === 'function') setTimeout(gridPonerBotones_, 30);
 }
 function flcCarga(id) { return FLC_.d.CARGAS.filter(function(c) { return c.ID_CARGA === id; })[0]; }
 async function flcGuardar() {
-  var o = { ID_EQUIPO: $v('flc-eq'), LITROS: $v('flc-lt'), KM: $v('flc-km'), LLENO: FLC_.N.lleno ? 1 : 0, ID_CHOFER: $v('flc-ch'), LUGAR: $v('flc-lu'), COMPROBANTE: $v('flc-co'), FECHA: Date.now() };
-  if (!o.ID_EQUIPO) { toast('Elegí la unidad', 'r2'); return; } if (!String(o.LITROS).trim()) { toast('Cargá los litros', 'r2'); return; } if (!String(o.KM).trim()) { toast('Cargá los km del camión', 'r2'); return; }
-  var u = FLC_.d.UNIDADES.filter(function(x) { return String(x.ID) === String(o.ID_EQUIPO); })[0], b = $id('flc-ok'); b.disabled = true;
-  try { var r = await flEnviar('gsFC_Cargar', o, 'Combustible ' + (u ? u.IDENT : '') + ': ' + o.LITROS + ' L con ' + o.KM + ' km');
+  var eq = $v('flc-eq'); if (!eq) { toast('Elegí la unidad', 'r2'); return; }
+  var u = FLC_.d.UNIDADES.filter(function(x) { return String(x.ID) === String(eq); })[0], b = $id('flc-ok'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    var d = await cmbLeer('flc', { ref: u ? u.IDENT : '' }); if (!d) return;
+    var o = { ID_EQUIPO: eq, FECHA: Date.now(), LITROS: String(d.LITROS), KM: String(d.KM), LLENO: d.LLENO, ID_CHOFER: d.ID_CHOFER, LUGAR: d.LUGAR, COMPROBANTE: d.COMPROBANTE, TIPO_COMB: d.TIPO_COMB, PRECIO_LT: String(d.PRECIO_LT), FOTO_SURT: d.FOTO_SURT, FOTO_TAB: d.FOTO_TAB, FOTO_TICK: d.FOTO_TICK };
+    var r = await flEnviar('gsFC_Cargar', o, 'Combustible ' + (u ? u.IDENT : '') + ': ' + o.LITROS + ' L con ' + o.KM + ' km');
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
-    if (r.COLA) { toast('📵 Sin señal: la carga quedó guardada en el celular y se envía sola', 'w'); ['flc-lt', 'flc-km', 'flc-lu', 'flc-co'].forEach(function(k) { $id(k).value = ''; }); return; }
+    cmbLimpiar('flc');
+    if (r.COLA) { toast('📵 Sin señal: la carga quedó guardada en el celular y se envía sola', 'w'); await renderCombustible(); return; }
     toast('Carga ' + r.NRO + ' guardada ✓' + (r.L100 !== '' ? ' · ' + flcN(r.L100) + ' L/100 km en ' + flcN(r.KM_T, 0) + ' km' : ' · punto de partida de la unidad'), 'g');
     if (r.AVISO) toast('⚠ ' + r.AVISO, 'r2');
     await renderCombustible();
-  } catch (e) { toast(e.message, 'r2'); } finally { if (b) b.disabled = false; }
+  } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = 'Guardar la carga'; } }
 }
 function flcVer(id) { var c = flcCarga(id); if (!c) return;
   showModal('<div class="mh"><span class="mt">⛽ ' + pcEsc(c.NRO) + ' · ' + pcEsc(c.IDENT) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><table style="font-size:13.5px;width:100%">' +
-    [['Empresa', c.CLIENTE], ['Fecha', new Date(c.FECHA).toLocaleString('es-AR', { hour12: false })], ['Litros', flcN(c.LITROS) + (c.LLENO ? ' (tanque lleno)' : ' (carga parcial)')], ['Km del camión', flrN(c.KM)], ['Km del tramo', flcN(c.KM_T, 0)], ['Consumo del tramo', c.L100 === '' ? 'punto de partida' : flcN(c.L100) + ' L/100 km'], ['Chofer', c.CHOFER || '—'], ['Dónde cargó', c.LUGAR || '—'], ['Comprobante', c.COMPROBANTE || '—'], ['Cargó', c.USUARIO || '—'], ['Estado', c.ESTADO === 'VIGENTE' ? 'Vigente' : 'Anulada: ' + c.MOTIVO]].map(function(x) { return '<tr><td class="tdim" style="padding:4px 8px">' + x[0] + '</td><td style="padding:4px 8px"><b>' + pcEsc(String(x[1])) + '</b></td></tr>'; }).join('') +
+    [['Empresa', c.CLIENTE], ['Fecha', new Date(c.FECHA).toLocaleString('es-AR', { hour12: false })], ['Litros', flcN(c.LITROS) + (c.LLENO ? ' (tanque lleno)' : ' (carga parcial)')], ['Km del camión', flrN(c.KM)], ['Km del tramo', flcN(c.KM_T, 0)], ['Consumo del tramo', c.L100 === '' ? 'punto de partida' : flcN(c.L100) + ' L/100 km'], ['Chofer', c.CHOFER || '—'], ['Combustible', c.TIPO_COMB || '—'], ['Precio por litro', c.PRECIO_LT === '' ? '—' : fmt(c.PRECIO_LT)], ['Total', c.TOTAL === '' ? '—' : fmt(c.TOTAL)], ['Dónde cargó', c.LUGAR || '—'], ['Comprobante', c.COMPROBANTE || '—'], ['Cargó', c.USUARIO || '—'], ['Estado', c.ESTADO === 'VIGENTE' ? 'Vigente' : 'Anulada: ' + c.MOTIVO]].map(function(x) { return '<tr><td class="tdim" style="padding:4px 8px">' + x[0] + '</td><td style="padding:4px 8px"><b>' + pcEsc(String(x[1])) + '</b></td></tr>'; }).join('') +
     '</table>' + (c.AVISO ? '<div class="al mt2">' + pcEsc(c.AVISO) + '</div>' : '') + '</div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button></div>'); }
 function flcPdfCarga(id) { var c = flcCarga(id); if (!c) return;
   pcImprimir(c.NRO, pcEncImp('Carga de combustible', c.NRO, c.CLIENTE) + '<div class="dat"><div><b>Unidad</b>' + pcEsc(c.IDENT) + '</div><div><b>Fecha</b>' + fmtD(c.FECHA) + '</div><div><b>Litros</b>' + flcN(c.LITROS) + '</div><div><b>Km</b>' + flrN(c.KM) + '</div><div><b>Km del tramo</b>' + flcN(c.KM_T, 0) + '</div><div><b>L/100 km</b>' + flcN(c.L100) + '</div><div><b>Chofer</b>' + pcEsc(c.CHOFER || '—') + '</div><div><b>Comprobante</b>' + pcEsc(c.COMPROBANTE || '—') + '</div></div>' + (c.AVISO ? '<div class="nota">' + pcEsc(c.AVISO) + '</div>' : '') + '<div class="firmas"><div>Chofer</div><div>Control</div></div>'); }
@@ -20290,16 +20367,14 @@ function flcPdf() { var d = FLC_.d, F = FLC_.F;
     '<h2>Cargas</h2><table class="det"><thead><tr><th>N°</th><th>Fecha</th><th>Unidad</th><th class="n">Litros</th><th class="n">Km</th><th class="n">Tramo</th><th class="n">L/100</th><th>Chofer</th><th>Aviso</th></tr></thead><tbody>' +
     d.CARGAS.filter(function(x) { return x.ESTADO === 'VIGENTE'; }).map(function(x) { return '<tr><td>' + pcEsc(x.NRO) + '</td><td>' + fmtD(x.FECHA) + '</td><td>' + pcEsc(x.IDENT) + '</td><td class="n">' + flcN(x.LITROS) + '</td><td class="n">' + flrN(x.KM) + '</td><td class="n">' + flcN(x.KM_T, 0) + '</td><td class="n">' + flcN(x.L100) + '</td><td>' + pcEsc(x.CHOFER) + '</td><td>' + pcEsc(x.AVISO) + '</td></tr>'; }).join('') + '</tbody></table>';
   pcImprimir('Combustible de la flota', c, true); }
-function flcEditar(id) { var c = flcCarga(id); if (!c) return; var d = FLC_.d;
+function flcEditar(id) { var c = flcCarga(id); if (!c) return; var d = FLC_.d, u = d.UNIDADES.filter(function(q) { return q.ID === c.ID_EQUIPO; })[0];
   showModal('<div class="mh"><span class="mt">✏ Modificar ' + pcEsc(c.NRO) + ' · ' + pcEsc(c.IDENT) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><div class="fl-frm">' +
-    '<div><label class="fl">Litros *</label><input class="fi" id="flce-lt" inputmode="decimal" value="' + c.LITROS + '"></div><div><label class="fl">Km del camión *</label><input class="fi" id="flce-km" inputmode="numeric" value="' + c.KM + '"></div>' +
-    '<div><label class="fl">Chofer</label><select class="fs" id="flce-ch"><option value="">— sin chofer —</option>' + d.CHOFERES.filter(function(x) { var u = d.UNIDADES.filter(function(q) { return q.ID === c.ID_EQUIPO; })[0]; return u && x.C === u.ID_CLIENTE; }).map(function(x) { return '<option value="' + x.V + '"' + (x.V === c.ID_CHOFER ? ' selected' : '') + '>' + pcEsc(x.T) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label class="fl">Dónde cargó</label><input class="fi" id="flce-lu" value="' + pcEsc(c.LUGAR) + '"></div><div><label class="fl">Comprobante</label><input class="fi" id="flce-co" value="' + pcEsc(c.COMPROBANTE) + '"></div>' +
-    '<div style="display:flex;align-items:end"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="flce-ll" style="width:22px;height:22px"' + (c.LLENO ? ' checked' : '') + '> Llenó el tanque</label></div></div></div>' +
-    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flce-ok" onclick="flcEditarOk(' + id + ')">Guardar</button></div>'); }
+    cmbCampos('flce', { val: c, choferes: d.CHOFERES.filter(function(x) { return u && x.C === u.ID_CLIENTE; }) }) + '</div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flce-ok" onclick="flcEditarOk(' + id + ')">Guardar</button></div>'); cmbTotal('flce'); }
 async function flcEditarOk(id) { var c = flcCarga(id), b = $id('flce-ok'); b.disabled = true;
-  try { var r = await gsRun('gsFC_Cargar', { ID_CARGA: id, ID_EQUIPO: c.ID_EQUIPO, FECHA: c.FECHA, LITROS: $v('flce-lt'), KM: $v('flce-km'), LLENO: $id('flce-ll').checked ? 1 : 0, ID_CHOFER: $v('flce-ch'), LUGAR: $v('flce-lu'), COMPROBANTE: $v('flce-co') });
-    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; } closeModal(); toast('Carga ' + r.NRO + ' corregida ✓', 'g'); await renderCombustible();
+  try { var dd = await cmbLeer('flce', { val: c, ref: c.IDENT }); if (!dd) return;
+    var r = await gsRun('gsFC_Cargar', { ID_CARGA: id, ID_EQUIPO: c.ID_EQUIPO, FECHA: c.FECHA, LITROS: String(dd.LITROS), KM: String(dd.KM), LLENO: dd.LLENO, ID_CHOFER: dd.ID_CHOFER, LUGAR: dd.LUGAR, COMPROBANTE: dd.COMPROBANTE, TIPO_COMB: dd.TIPO_COMB, PRECIO_LT: String(dd.PRECIO_LT), FOTO_SURT: dd.FOTO_SURT, FOTO_TAB: dd.FOTO_TAB, FOTO_TICK: dd.FOTO_TICK });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; } cmbLimpiar('flce'); closeModal(); toast('Carga ' + r.NRO + ' corregida ✓', 'g'); await renderCombustible();
   } catch (e) { toast(e.message, 'r2'); } finally { if (b) b.disabled = false; } }
 async function flcAnular(id) { var c = flcCarga(id); var m = await uiPedir('¿Por qué se anula la carga ' + c.NRO + '?', { obligatorio: true }); if (m === null) return;
   try { var r = await gsRun('gsFC_Anular', { ID_CARGA: id, MOTIVO: m }); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; } toast('Carga anulada', 'g'); await renderCombustible(); } catch (e) { toast(e.message, 'r2'); } }
