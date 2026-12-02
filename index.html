@@ -1726,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021615';
+var EMA_BUILD = '202612021630';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -3966,8 +3966,8 @@ async function sbMigrar() {
 // → renglones (cada uno se graba al agregarlo) → entrega y cobro → Confirmar (recién ahí: número, stock y cuenta corriente).
 var _VTA = null, ventaItems = [], _vtaFormas = [];
 var VB_ = { f: { desde: '', hasta: '', cli: '', tipo: '', estado: '' }, bor: null, editBd: '' };
-var VTA_TIPO_TXT = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', PRESUPUESTO: 'Presupuesto', NC_A: 'NC A', NC_B: 'NC B', NC_INTERNA: 'NC interna', ND_A: 'ND A', ND_B: 'ND B' };
-var COB_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta', CHEQUE_TERCERO: 'Cheque', RETENCION: 'Retención' };
+var VTA_TIPO_TXT = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', PRESUPUESTO: 'Presupuesto', NC_A: 'NC A', NC_B: 'NC B', NC_INTERNA: 'NC interna', ND_A: 'ND A', ND_B: 'ND B', FACTURA_A51: 'Factura A (op. sujeta a retención)', NC_A53: 'NC A (op. sujeta a retención)', FCE_A: 'Factura de Crédito Electrónica A' };
+var COB_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta', CHEQUE_TERCERO: 'Cheque', RETENCION: 'Retención', SISTEMA_VIEJO: 'Sistema viejo' };
 function vEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function vNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
 function vR2(n) { return Math.round(n * 100) / 100; }
@@ -6555,7 +6555,7 @@ function ccMovTabla(key) {
         (key === 'ctp' && s > 0.005 ? '<button class="btn btn-sm btn-p" onclick="ctpPagar(\'' + S.ent + '\')"><i class="fas fa-dollar-sign"></i> Pagar</button>' : '') + '</div></div>';
     } else fic.innerHTML = '';
   }
-  $id('cc-th-' + key).innerHTML = '<tr><th>Fecha</th>' + (S.ent ? '' : '<th>' + C.Quien + '</th>') + '<th>Comprobante</th><th>Número</th><th class="tr">' + C.txtMas + '</th><th class="tr">' + C.txtMenos + '</th>' + (S.ent ? '<th class="tr">Saldo</th>' : '') + '<th>Comprobante</th></tr>';
+  $id('cc-th-' + key).innerHTML = '<tr><th>Fecha</th>' + (S.ent ? '' : '<th>' + C.Quien + '</th>') + '<th>Comprobante</th><th>Número</th><th class="tr">' + C.txtMas + '</th><th class="tr">' + C.txtMenos + '</th>' + (S.ent ? '<th class="tr">Saldo</th>' : '') + '<th>Ver / imprimir</th></tr>';
   var pagRows = fil.slice(S.pag * CC_POR_PAG, (S.pag + 1) * CC_POR_PAG), nc = S.ent ? 6 : 6;
   tb.innerHTML = pagRows.length ? pagRows.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0;
       return '<tr><td class="mono" style="font-size:12px;white-space:nowrap">' + fmtD(m.FECHA) + '</td>' + (S.ent ? '' : '<td style="font-size:12px"><a href="javascript:void(0)" onclick="ccElegir(\'' + key + '\',\'' + m[C.idEnt] + '\')">' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</a></td>') +
@@ -6629,12 +6629,12 @@ function ccImprimir(key) {
   var tD = 0, tH = 0, tS = 0, nMov = 0, h = '';
   gr.forEach(function(g) { tD += g.debe; tH += g.haber; tS += g.saldo; nMov += g.filas.length;
     h += '<div style="break-inside:avoid-page;page-break-inside:auto;margin-top:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding:2px 0;margin-bottom:4px"><b style="font-size:13px">' + ccEsc(g.nom) + '</b><span style="font-size:11px">CUIT ' + ccEsc(g.cuit || '—') + ' · ' + g.filas.length + ' movimiento' + (g.filas.length === 1 ? '' : 's') + '</span></div>' +
-      '<table class="det"><thead><tr><th style="width:11%">Fecha</th><th style="width:31%">Comprobante</th><th style="width:16%">Número</th><th class="n" style="width:14%">Debe</th><th class="n" style="width:14%">Haber</th><th class="n" style="width:14%">Saldo</th></tr></thead><tbody>' +
+      '<table class="det"><thead><tr><th style="width:10%">Fecha</th><th style="width:27%">Comprobante</th><th style="width:15%">Número</th><th class="n" style="width:16%">Debe</th><th class="n" style="width:16%">Haber</th><th class="n" style="width:16%">Saldo</th></tr></thead><tbody>' +
       (S.desde ? '<tr><td></td><td colspan="4"><i>Saldo anterior al ' + S.desde.split('-').reverse().join('/') + '</i></td><td class="n"><b>' + fmt(g.ant) + '</b></td></tr>' : '') +
       g.filas.map(function(f) { return '<tr><td>' + fmtD(f.m.FECHA) + '</td><td>' + ccEsc(ccConc(f.m)) + '</td><td>' + ccEsc(f.m.NRO_COMP || '') + '</td><td class="n">' + (f.sg > 0 ? fmt(f.imp) : '') + '</td><td class="n">' + (f.sg < 0 ? fmt(f.imp) : '') + '</td><td class="n">' + fmt(f.saldo) + '</td></tr>'; }).join('') +
       '<tr class="tot"><td colspan="3"><b>Saldo ' + ccEsc(g.nom) + ' · ' + ccSaldoTxt_(C, g.saldo) + '</b></td><td class="n"><b>' + fmt(g.debe) + '</b></td><td class="n"><b>' + fmt(g.haber) + '</b></td><td class="n"><b>' + fmt(g.saldo) + '</b></td></tr></tbody></table></div>'; });
   h = pcEncImp('CUENTA CORRIENTE DE ' + C.quienes.toUpperCase(), 'Por ' + C.quien, ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ' · ' + nMov + ' movimientos') + h +
-    '<table class="det" style="margin-top:14px"><tbody><tr class="tot"><td style="width:58%"><b>TOTAL GENERAL (' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ')</b></td><td class="n" style="width:14%"><b>' + fmt(tD) + '</b></td><td class="n" style="width:14%"><b>' + fmt(tH) + '</b></td><td class="n" style="width:14%"><b>' + fmt(Math.round(tS * 100) / 100) + '</b></td></tr></tbody></table>' +
+    '<table class="det" style="margin-top:14px"><tbody><tr class="tot"><td style="width:52%"><b>TOTAL GENERAL (' + gr.length + ' ' + (gr.length === 1 ? C.quien : C.quienes) + ')</b></td><td class="n" style="width:16%"><b>' + fmt(tD) + '</b></td><td class="n" style="width:16%"><b>' + fmt(tH) + '</b></td><td class="n" style="width:16%"><b>' + fmt(Math.round(tS * 100) / 100) + '</b></td></tr></tbody></table>' +
     '<div class="nota">Cada ' + C.quien + ' con sus movimientos ordenados por fecha. El saldo de la última línea de cada uno es su saldo' + (S.hasta ? ' al ' + S.hasta.split('-').reverse().join('/') : ' actual') + '.</div>';
   pcImprimir('Cuenta corriente ' + C.quienes, h, false, 0, true);
 }
@@ -6724,7 +6724,7 @@ async function ccCompraImp(id) {
     '<table><thead><tr><th>Artículo</th><th class="n">Cant.</th><th class="n">P. neto</th><th class="n">IVA %</th><th class="n">Subtotal</th></tr></thead><tbody>' +
     (dets.map(function(d) { return '<tr><td>' + ccEsc(d.NOMBRE_ARTICULO || d.ID_ARTICULO) + '</td><td class="n">' + ccEsc(d.CANT_COMPRA) + '</td><td class="n">' + fmt(parseFloat(d.PRECIO_NETO || 0) || 0) + '</td><td class="n">' + ccEsc(d.IVA_ALICUOTA === undefined || d.IVA_ALICUOTA === null ? '' : d.IVA_ALICUOTA) + '</td><td class="n">' + fmt(parseFloat(d.SUBTOTAL_COMPRA || 0) || 0) + '</td></tr>'; }).join('') || '<tr><td colspan="5">Sin detalle de artículos</td></tr>') +
     '<tr class="tot"><td colspan="4">Neto</td><td class="n">' + fmt(comp.NETO_COMPRA || 0) + '</td></tr><tr class="tot"><td colspan="4">IVA</td><td class="n">' + fmt(comp.IVA_COMPRA || 0) + '</td></tr>' +
-    ((parseFloat(comp.IMPUESTOS) || 0) ? '<tr class="tot"><td colspan="4">Otros impuestos</td><td class="n">' + fmt(comp.IMPUESTOS) + '</td></tr>' : '') +
+    (function() { var o = Math.round(((parseFloat(comp.TOTAL_COMPRA) || 0) - (parseFloat(comp.NETO_COMPRA) || 0) - (parseFloat(comp.IVA_COMPRA) || 0)) * 100) / 100; return Math.abs(o) > 0.01 ? '<tr class="tot"><td colspan="4">Percepciones y otros impuestos</td><td class="n">' + fmt(o) + '</td></tr>' : ''; })() +
     '<tr class="tot"><td colspan="4"><b>TOTAL</b></td><td class="n"><b>' + fmt(comp.TOTAL_COMPRA || 0) + '</b></td></tr></tbody></table>' +
     (!esNC ? '<div class="nota">Saldo a pagar: ' + fmt(comp.SALDO_PAGO || 0) + ' (' + ccEsc(comp.ESTADO_PAGO || 'PENDIENTE') + ')</div>' : '');
   pcImprimir((esNC ? 'NC ' : 'Compra ') + (comp.NRO_FACTURA || id), h, false);
