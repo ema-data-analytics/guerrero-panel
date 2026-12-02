@@ -1718,7 +1718,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612011110';
+var EMA_BUILD = '202612012231';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6440,6 +6440,8 @@ var CC_CFG = {
          txtMas: 'Debe (compras)', txtMenos: 'Haber (pagos y NC)', txtSaldoPos: 'LE DEBEMOS', txtSaldoNeg: 'SALDO A FAVOR NUESTRO', tituloRes: 'Total a pagar' }
 };
 function ccEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+// Concepto sin el número al final (el número va en su propia columna)
+function ccConc(m) { var c = String((m && m.CONCEPTO) || ''), n = String((m && m.NRO_COMP) || '').trim(); if (n && c.slice(-n.length) === n) c = c.slice(0, -n.length).trim(); return c || '—'; }
 function ccNorm(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 
 async function ccCargar(key) {
@@ -6549,7 +6551,7 @@ function ccMovTabla(key) {
   var pagRows = fil.slice(S.pag * CC_POR_PAG, (S.pag + 1) * CC_POR_PAG), nc = S.ent ? 6 : 6;
   tb.innerHTML = pagRows.length ? pagRows.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0;
       return '<tr><td class="mono" style="font-size:12px;white-space:nowrap">' + fmtD(m.FECHA) + '</td>' + (S.ent ? '' : '<td style="font-size:12px"><a href="javascript:void(0)" onclick="ccElegir(\'' + key + '\',\'' + m[C.idEnt] + '\')">' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</a></td>') +
-        '<td style="font-size:12px">' + ccEsc(m.CONCEPTO || '—') + '</td><td class="mono" style="font-size:11.5px;white-space:nowrap">' + ccEsc(m.NRO_COMP || '—') + '</td>' +
+        '<td style="font-size:12px">' + ccEsc(ccConc(m)) + '</td><td class="mono" style="font-size:11.5px;white-space:nowrap">' + ccEsc(m.NRO_COMP || '—') + '</td>' +
         '<td class="mono tr" style="white-space:nowrap">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="mono tr tgreen" style="white-space:nowrap">' + (sg < 0 ? fmt(imp) : '') + '</td>' +
         (S.ent ? '<td class="mono tr" style="font-weight:700;white-space:nowrap">' + fmt(acum[m[C.idMov]] || 0) + '</td>' : '') + '</tr>'; }).join('')
     : '<tr><td colspan="7" class="tc tdim" style="padding:16px">Sin movimientos con estos filtros.</td></tr>';
@@ -6602,12 +6604,12 @@ function ccImprimir(key) {
   var fil = ccFiltrarMov(key).slice().reverse(); if (!fil.length) { toast('No hay movimientos con estos filtros', 'r2'); return; }
   var debe = 0, haber = 0;
   var filas = fil.map(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0; if (sg > 0) debe += imp; else haber += imp;
-    return '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</td><td>' + ccEsc(m.CONCEPTO || '') + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td></tr>'; }).join('');
+    return '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(ccNomDe(key, m[C.idEnt])) + '</td><td>' + ccEsc(ccConc(m)) + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td></tr>'; }).join('');
   var h = pcEncImp('MOVIMIENTOS DE CUENTA CORRIENTE', C.quienes.toUpperCase(), ccPeriodoTxt_(S) + (S.comp ? ' · Comprobante: ' + S.comp : '') + ' · ' + fil.length + ' movimientos') +
-    '<table class="det"><thead><tr><th style="width:11%">Fecha</th><th style="width:27%">' + C.Quien + '</th><th style="width:20%">Comprobante</th><th style="width:16%">Número</th><th class="n" style="width:13%">' + C.txtMas + '</th><th class="n" style="width:13%">' + C.txtMenos + '</th></tr></thead><tbody>' + filas +
+    '<table class="det"><thead><tr><th style="width:10%">Fecha</th><th style="width:30%">' + C.Quien + '</th><th style="width:22%">Comprobante</th><th style="width:14%">Número</th><th class="n" style="width:12%">Debe</th><th class="n" style="width:12%">Haber</th></tr></thead><tbody>' + filas +
     '<tr class="tot"><td colspan="4"><b>Totales</b></td><td class="n"><b>' + fmt(debe) + '</b></td><td class="n"><b>' + fmt(haber) + '</b></td></tr></tbody></table>' +
     '<div class="nota">Para ver el saldo de uno solo, elegí el ' + C.quien + ' arriba y tocá «Imprimir / PDF»: sale su estado de cuenta.</div>';
-  pcImprimir('Movimientos cta cte ' + C.quienes, h, false, 0, true);
+  pcImprimir('Movimientos cta cte ' + C.quienes, h, true, 0, true);
 }
 function ccResImprimir(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
@@ -6633,7 +6635,7 @@ function ccExcel(key) {
   var aoa = [['Fecha', C.Quien, 'CUIT', 'Comprobante', 'Número', C.txtMas, C.txtMenos].concat(S.ent ? ['Saldo'] : [])], s = 0;
   if (S.ent && S.desde) { var dMs = new Date(S.desde + 'T00:00:00-03:00').getTime(); S.movs.forEach(function(m) { if (String(m[C.idEnt]) === String(S.ent) && (Number(m.FECHA) || 0) < dMs) s += C.signo(m) * (parseFloat(m.IMPORTE) || 0); }); }
   fil.forEach(function(m) { var sg = C.signo(m), imp = parseFloat(m.IMPORTE) || 0, e = S.em[String(m[C.idEnt])] || {}; s += sg * imp;
-    aoa.push([fmtD(m.FECHA), ccNomDe(key, m[C.idEnt]), C.cuit(e) || '', m.CONCEPTO || '', m.NRO_COMP || '', sg > 0 ? imp : '', sg < 0 ? imp : ''].concat(S.ent ? [Math.round(s * 100) / 100] : [])); });
+    aoa.push([fmtD(m.FECHA), ccNomDe(key, m[C.idEnt]), C.cuit(e) || '', ccConc(m), m.NRO_COMP || '', sg > 0 ? imp : '', sg < 0 ? imp : ''].concat(S.ent ? [Math.round(s * 100) / 100] : [])); });
   ccXlsx_('Movimientos cta cte ' + (S.ent ? ccNomDe(key, S.ent) : C.quienes), aoa, [11, 34, 15, 26, 18, 15, 15, 15]);
 }
 function ccResExcel(key) {
@@ -6656,7 +6658,7 @@ function ctcEstadoCuenta(idCli) {
   movs.forEach(function(m) { var imp = parseFloat(m.IMPORTE) || 0, sg = C.signo(m), f = Number(m.FECHA) || 0;
     if (f < dMs) { sAnt += sg * imp; s = sAnt; return; } if (f > hMs) return;
     s += sg * imp; if (sg > 0) debe += imp; else haber += imp;
-    filas += '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(m.CONCEPTO || '') + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td><td class="n"><b>' + fmt(s) + '</b></td></tr>'; });
+    filas += '<tr><td>' + fmtD(m.FECHA) + '</td><td>' + ccEsc(ccConc(m)) + '</td><td>' + ccEsc(m.NRO_COMP || '') + '</td><td class="n">' + (sg > 0 ? fmt(imp) : '') + '</td><td class="n">' + (sg < 0 ? fmt(imp) : '') + '</td><td class="n"><b>' + fmt(s) + '</b></td></tr>'; });
   var h = pcEncImp('ESTADO DE CUENTA', nom, (desde || hasta) ? 'Del ' + (desde ? desde.split('-').reverse().join('/') : 'inicio') + ' al ' + (hasta ? hasta.split('-').reverse().join('/') : 'hoy') : 'Todos los movimientos') +
     '<div class="dat"><div><b>Cliente</b>' + ccEsc(nom) + '</div><div><b>CUIT</b>' + ccEsc(C.cuit(e) || '—') + '</div><div><b>Saldo anterior</b>' + fmt(sAnt) + '</div><div><b>Saldo final</b>' + fmt(s) + '</div></div>' +
     '<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Comprobante</th><th class="n">Debe (facturas)</th><th class="n">Haber (cobros y NC)</th><th class="n">Saldo</th></tr></thead><tbody>' +
@@ -7131,7 +7133,7 @@ function ctpEstadoCuenta(idProv) {
     if (f < dMs) { sAnt += sg*imp; s = sAnt; return; }
     if (f > hMs) return;
     s += sg*imp; if (sg>0) debe += imp; else haber += imp;
-    filas += '<tr><td>'+fmtD(m.FECHA)+'</td><td>'+opcEsc(m.CONCEPTO||'')+'</td><td>'+opcEsc(m.NRO_COMP||'')+'</td><td class="n">'+(sg>0?fmt(imp):'')+'</td><td class="n">'+(sg<0?fmt(imp):'')+'</td><td class="n"><b>'+fmt(s)+'</b></td></tr>';
+    filas += '<tr><td>'+fmtD(m.FECHA)+'</td><td>'+opcEsc(ccConc(m))+'</td><td>'+opcEsc(m.NRO_COMP||'')+'</td><td class="n">'+(sg>0?fmt(imp):'')+'</td><td class="n">'+(sg<0?fmt(imp):'')+'</td><td class="n"><b>'+fmt(s)+'</b></td></tr>';
   });
   var pend = (window._ctpComp||[]).filter(function(c){ return String(c.ID_PROVEEDOR)===String(idProv) && String(c.ESTADO_COMPRA||'')!=='ANULADA' && String(c.TIPO_COMP||'COMPRA')==='COMPRA' && (parseFloat(c.SALDO_PAGO)||0) > 0.005; })
     .sort(function(a,b){ return (a.FECHA_COMPRA||0)-(b.FECHA_COMPRA||0); });
