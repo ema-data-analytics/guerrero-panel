@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="../icono-vulcan-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
-<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "d8cf2da4c75f"};</script>
+<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220262"};</script>
 <style>
 /* App de clientes de Vulcan: taller y ruta. Fondo claro de papel, encabezado grafito, naranja Vulcan para acciones, rojo solo para la emergencia */
 :root{--bg:#f3f3ef;--card:#fff;--line:#dcdcd5;--fg:#1d2024;--dim:#5d636b;--head:#23272c;--headfg:#f4f4f2;--headdim:#c9ccd1;
@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612021615';
+var APP_VER = '202612021730';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -223,7 +223,7 @@ function ir(tab) {
   CL.tab = tab; marcoVisible(true); window.scrollTo(0, 0);
   var em = $('emg'); if (em) em.style.display = tab === 'ini' ? 'none' : '';
   ['ini', 'mec', 'gom', 'pre'].forEach(function(t) { var b = $('nv-' + t); if (b) b.className = t === tab ? 'on' : ''; });
-  ({ ini: vInicio, mec: vMecanica, gom: vGomeria, pre: vPrecurado })[tab]();
+  ({ ini: vInicio, mec: vMecanica, gom: vGomeria, pre: vPrecurado, comb: vComb, cho: vChoferes, cta: vCuenta })[tab]();
 }
 function cargando(tit, sub) { $('vista').innerHTML = cabecera(tit, sub) + '<div class="body"><div class="load">Cargando…</div></div>'; }
 function fallo(tit, e) { if (String(e.message) === 'SESION') return; $('vista').innerHTML = cabecera(tit) + '<div class="body"><div class="err">' + esc(e.message) + '</div><button class="btn btn-l" onclick="ir(CL.tab)">Probar de nuevo</button></div>'; }
@@ -275,6 +275,8 @@ var ICO_G = {
   av: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M36 18a12 12 0 0 0-24 0c0 14-6 18-6 18h36s-6-4-6-18"/><path d="M27.5 42a4 4 0 0 1-7 0"/></svg>',
   cta: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="17" r="8"/><path d="M8 42c2-9 8-13 16-13s14 4 16 13"/></svg>',
   sal: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8H10v32h10"/><path d="M30 15l9 9-9 9M39 24H19"/></svg>',
+  comb: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M10 42V10a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v32M7 42h26M15 16h10"/><path d="M30 20h4a3 3 0 0 1 3 3v11a2.5 2.5 0 0 0 5 0V18l-5-5"/></svg>',
+  cho: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="18" cy="16" r="7"/><path d="M4 40c1.5-8 7-12 14-12s12.5 4 14 12"/><circle cx="35" cy="18" r="5"/><path d="M34 28c5 0 9 3 10 10"/></svg>',
   fac: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M12 6h18l8 8v28H12z"/><path d="M30 6v8h8M18 24h12M18 31h12"/></svg>'
 };
 function tile(acc, ico, tit, sub, nAviso, apagado) {
@@ -299,7 +301,9 @@ function vInicio() {
       tile("ir('pre')", ICO_G.pre, 'Precurado', r.RESUMEN.PRE_PLANTA ? r.RESUMEN.PRE_PLANTA + ' en la planta' : 'Tus recapados', 0) +
       tile('vAvisos()', ICO_G.av, 'Avisos', graves ? graves + ' recordatorios' : 'Todo al día', graves) +
       tile('cuenta()', ICO_G.cta, 'Mi cuenta', esAdmin() ? 'Vista previa' : 'Clave y datos', 0) +
-      tile("toast('Muy pronto: facturas, remitos y saldo')", ICO_G.fac, 'Facturas', 'Muy pronto', 0, true) +
+      tile("ir('comb')", ICO_G.comb, 'Combustible', 'Cargar y ver el consumo', 0) +
+      tile("ir('cho')", ICO_G.cho, 'Mis choferes', 'Alta y baja de choferes', 0) +
+      tile("ir('cta')", ICO_G.fac, 'Estado de cuenta', 'Facturas, pagos y saldo', 0) +
       tile('salirPreg()', ICO_G.sal, 'Salir', 'Cerrar la sesión', 0) + '</div>';
     h += '<div class="s" style="text-align:center;margin-top:4px">Los avisos también te llegan por WhatsApp de Vulcan.</div></div>';
     $('vista').innerHTML = h; armarRojo($('bt-rojo2'));
@@ -307,6 +311,177 @@ function vInicio() {
   }).catch(function(e) { fallo('Mi flota', e); });
 }
 function avisoVulcan(a) { return '<div class="aviso ' + (a.GRAV > 1 ? 'g2' : 'g1') + '" style="cursor:default"><i class="dot"></i><span><span class="s" style="font-weight:600">' + (a.GRAV > 1 ? '⚠ Importante · ' : '') + 'Vulcan · ' + fch(a.F) + (a.UNIDAD ? ' · ' + esc(a.UNIDAD) : '') + '</span><br>' + esc(a.T).replace(/\n/g, '<br>') + '</span></div>'; }
+
+// ════════════════════════════════════════════════════════════════
+// 02/12/2026 (Anibal): la empresa carga su combustible (la MISMA carga que usa Vulcan: todo obligatorio y las 3 fotos),
+// da de alta a sus choferes y ve su estado de cuenta.
+// ════════════════════════════════════════════════════════════════
+var CB = { d: null, f: {}, id: {} };
+var CB_TIPOS = ['NAFTA', 'NAFTA PREMIUM', 'GNC', 'DIESEL', 'DIESEL PREMIUM'];
+var CB_FOTOS = [['SURT', 'Surtidor', 'Los litros y el importe a la vista'], ['TAB', 'Tablero', 'Los km del cuentakilómetros'], ['TICK', 'Ticket', 'El ticket de la estación, que se lea']];
+function cbNum(v) { var t = String(v == null ? '' : v).trim(); if (!t) return NaN; if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); }
+function cbPlata(n) { return '$ ' + Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function rpcImg(fn, args) { return fetch(EMA_SB.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: EMA_SB.key, Authorization: 'Bearer ' + EMA_SB.key, 'Content-Type': 'application/json' }, body: JSON.stringify(args) }).then(function(r) { return r.json(); }); }
+function cbComprimir(im) {
+  var lado = 1600, cal = 0.72, out = '';
+  do { var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, lado / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', cal); lado -= 200; cal = Math.max(0.5, cal - 0.04);
+  } while (out.length > 560000 && lado >= 600);
+  return out;
+}
+function vComb() {
+  cargando('Combustible', '');
+  api('gsCLI_Comb', {}).then(function(r) { CB.d = r; CB.f = {}; CB.id = {}; cbPintar(); }).catch(function(e) { fallo('Combustible', e); });
+}
+function cbPintar(eqSel) {
+  var d = CB.d, h = cabecera('Combustible', 'Cada carga con las 3 fotos: surtidor, tablero y ticket') + '<div class="body">';
+  if (!d.UNIDADES.length) { $('vista').innerHTML = h + '<div class="card pad s">No hay unidades cargadas para combustible. Pedile a Vulcan que las dé de alta.</div></div>'; return; }
+  if (!d.CHOFERES.length) h += '<div class="aviso g1" style="cursor:pointer" onclick="ir(\'cho\')"><i class="dot"></i><span><b>Primero cargá tus choferes.</b> El chofer es obligatorio en cada carga. Tocá acá para darlos de alta.</span></div>';
+  var opt = function(l, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join(''); };
+  var f = function(lab, html) { return '<div class="fld"><label>' + lab + ' *</label>' + html + '</div>'; };
+  h += '<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="t">⛽ Nueva carga</div>' +
+    f('Unidad', '<select class="in" id="cb-eq" onchange="cbUni()">' + opt(d.UNIDADES.map(function(u) { return [u.ID, u.IDENT + (u.MM ? ' · ' + u.MM : '')]; }), '— elegí la unidad —') + '</select><div class="s" id="cb-ult"></div>') +
+    f('Litros', '<input class="in" id="cb-lt" inputmode="decimal" placeholder="Ej.: 380" oninput="cbTot()">') +
+    f('Precio por litro ($)', '<input class="in" id="cb-pl" inputmode="decimal" placeholder="Ej.: 1450,50" oninput="cbTot()">') +
+    '<div class="s" id="cb-tot" style="font-weight:700;color:var(--fg)"></div>' +
+    f('Km del tablero', '<input class="in" id="cb-km" inputmode="numeric" placeholder="Km del cuentakilómetros">') +
+    f('Tipo de combustible', '<select class="in" id="cb-tc">' + opt(CB_TIPOS.map(function(t) { return [t, t]; }), '— elegí —') + '</select>') +
+    f('¿Llenó el tanque?', '<select class="in" id="cb-ll">' + opt([['1', 'Sí, tanque lleno'], ['0', 'No, carga parcial']], '— elegí —') + '</select>') +
+    f('Chofer', '<select class="in" id="cb-ch">' + opt(d.CHOFERES.map(function(c) { return [c.V, c.T]; }), d.CHOFERES.length ? '— elegí el chofer —' : '— primero cargá tus choferes —') + '</select>') +
+    f('Estación de servicio', '<input class="in" id="cb-lu" placeholder="Ej.: YPF Ruta 9 Güemes">') +
+    f('N° de ticket', '<input class="in" id="cb-co">') +
+    '<div class="fld"><label>Fotos * (las 3 son obligatorias)</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+    CB_FOTOS.map(function(x) { return '<label id="cb-b-' + x[0] + '" style="border:2px dashed #b8b8b0;border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;min-height:118px;display:flex;flex-direction:column;align-items:center;gap:3px"><b style="font-size:13.5px">📷 ' + x[1] + '</b><span class="s" style="font-size:11px">' + x[2] + '</span><img id="cb-p-' + x[0] + '" style="max-width:100%;max-height:70px;border-radius:6px;display:none" alt=""><span id="cb-s-' + x[0] + '" class="s" style="font-size:11.5px;color:var(--bad)">Tocá para sacarla</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="cbFoto(\'' + x[0] + '\',this)"></label>'; }).join('') + '</div></div>' +
+    '<div id="cb-er"></div><button class="btn btn-p" id="cb-ok" onclick="cbGuardar()">Guardar la carga</button></div>';
+  // resumen y últimas cargas
+  if (d.RESUMEN.length) h += '<div class="h2">Consumo por unidad</div><div class="card">' + d.RESUMEN.map(function(x) { return '<div class="row"><div class="rowb"><span class="t">' + esc(x.IDENT) + '</span><span class="num" style="font-weight:700">' + (x.L100 !== '' ? String(x.L100).replace('.', ',') + ' L/100 km' : '—') + '</span></div><span class="s">' + x.CARGAS + ' cargas · ' + nf(x.KM) + ' km · ' + nf(x.LITROS) + ' L' + (x.AVISO ? ' · <b style="color:var(--bad)">' + esc(x.AVISO) + '</b>' : '') + '</span></div>'; }).join('') + '</div>';
+  h += '<div class="h2">Últimas cargas</div>' + (d.CARGAS.length ? '<div class="card">' + d.CARGAS.slice(0, 60).map(function(c) { var an = c.ESTADO !== 'VIGENTE';
+    return '<div class="row"' + (an ? ' style="opacity:.5"' : '') + '><div class="rowb"><span class="t">' + esc(c.IDENT) + ' · ' + nf(c.LITROS) + ' L</span><span class="s num">' + fch(c.FECHA) + '</span></div>' +
+      '<span class="s">' + nf(c.KM) + ' km · ' + (c.L100 !== '' ? String(c.L100).replace('.', ',') + ' L/100 km' : (c.LLENO ? 'punto de partida' : 'carga parcial')) + (c.TOTAL !== '' && c.TOTAL !== undefined ? ' · ' + cbPlata(c.TOTAL) : '') + (c.CHOFER ? ' · ' + esc(c.CHOFER) : '') + (c.LUGAR ? ' · ' + esc(c.LUGAR) : '') + (an ? ' · ANULADA' : '') + '</span>' +
+      (c.AVISO ? '<span class="s" style="color:var(--bad);font-weight:600">' + esc(c.AVISO) + '</span>' : '') +
+      (c.FOTO_SURT || c.FOTO_TAB || c.FOTO_TICK ? '<button class="btn btn-l" style="height:38px;font-size:14px;margin-top:6px" onclick="cbVerFotos(' + (Number(c.FOTO_SURT) || 0) + ',' + (Number(c.FOTO_TAB) || 0) + ',' + (Number(c.FOTO_TICK) || 0) + ')">📷 Ver las fotos</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="card pad s">Todavía no hay cargas.</div>');
+  $('vista').innerHTML = h + '</div>';
+}
+function cbUni() { var u = CB.d.UNIDADES.filter(function(x) { return String(x.ID) === $('cb-eq').value; })[0], el = $('cb-ult'); if (!el) return;
+  el.innerHTML = u ? (u.ULT ? 'Última carga: ' + fch(u.ULT.FECHA) + ' con ' + nf(u.ULT.KM) + ' km' : 'Primera carga de esta unidad: queda como punto de partida') : '';
+  var k = $('cb-km'); if (k) k.placeholder = u && u.ULT ? 'Más de ' + nf(u.ULT.KM) : 'Km del cuentakilómetros'; }
+function cbTot() { var l = cbNum($('cb-lt').value), p = cbNum($('cb-pl').value); $('cb-tot').textContent = l > 0 && p > 0 ? 'Total: ' + cbPlata(Math.round(l * p * 100) / 100) : ''; }
+function cbFoto(k, inp) {
+  var fl = inp.files && inp.files[0]; if (!fl) return;
+  var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
+    try { CB.f[k] = cbComprimir(im); delete CB.id[k]; var p = $('cb-p-' + k); p.src = CB.f[k]; p.style.display = 'block'; var s0 = $('cb-s-' + k); s0.textContent = '✓ Lista'; s0.style.color = 'var(--green)'; $('cb-b-' + k).style.borderColor = 'var(--green)'; } catch (e) { toast('No se pudo leer la foto'); }
+  }; im.src = rd.result; }; rd.readAsDataURL(fl);
+}
+function cbError(t) { var e = $('cb-er'); if (e) e.innerHTML = '<div class="err">' + esc(t) + '</div>'; toast(t, 4000); return false; }
+function cbGuardar() {
+  var v = function(id) { var e = $(id); return e ? String(e.value).trim() : ''; }, o = { ID_EQUIPO: v('cb-eq') };
+  $('cb-er').innerHTML = '';
+  if (!o.ID_EQUIPO) return cbError('Elegí la unidad');
+  var lt = cbNum(v('cb-lt')); if (!(lt > 0) || lt > 2000) return cbError('Litros: un número mayor que 0');
+  var pl = cbNum(v('cb-pl')); if (!(pl > 0)) return cbError('Falta el precio por litro');
+  var km = cbNum(v('cb-km').replace(/\./g, '')); if (!(km > 0)) return cbError('Faltan los km del tablero');
+  o.TIPO_COMB = v('cb-tc'); if (!o.TIPO_COMB) return cbError('Elegí el tipo de combustible');
+  o.LLENO = v('cb-ll'); if (o.LLENO === '') return cbError('Marcá si llenó el tanque o no');
+  o.ID_CHOFER = v('cb-ch'); if (!o.ID_CHOFER) return cbError('Elegí el chofer');
+  o.LUGAR = v('cb-lu'); if (o.LUGAR.length < 2) return cbError('Falta la estación de servicio');
+  o.COMPROBANTE = v('cb-co'); if (!o.COMPROBANTE) return cbError('Falta el N° de ticket');
+  for (var i = 0; i < CB_FOTOS.length; i++) if (!CB.f[CB_FOTOS[i][0]]) return cbError('Falta la foto: ' + CB_FOTOS[i][1].toLowerCase());
+  o.LITROS = String(lt); o.PRECIO_LT = String(pl); o.KM = String(km);
+  var u = CB.d.UNIDADES.filter(function(x) { return String(x.ID) === o.ID_EQUIPO; })[0], b = $('cb-ok'); b.disabled = true; b.textContent = 'Subiendo las fotos…';
+  var sube = function(i) {
+    if (i >= CB_FOTOS.length) return Promise.resolve();
+    var k = CB_FOTOS[i][0]; if (CB.id[k]) { o['FOTO_' + k] = CB.id[k]; return sube(i + 1); }
+    return rpcImg('vt_as_img_put', { tok: CL.ses.token, tipo: 'COMB_' + k, ref: (u ? u.IDENT : 'combustible').substring(0, 60), data: CB.f[k] }).then(function(r) {
+      if (!r || !r.ok || !r.id) throw new Error('No se pudo subir la foto (' + CB_FOTOS[i][1].toLowerCase() + '): ' + ((r && r.error) || 'sin señal') + '. Probá de nuevo cuando tengas señal.');
+      CB.id[k] = r.id; o['FOTO_' + k] = r.id; return sube(i + 1); });
+  };
+  sube(0).then(function() { b.textContent = 'Guardando…'; return api('gsCLI_CombCargar', o); }).then(function(r) {
+    toast('Carga ' + r.NRO + ' guardada ✓' + (r.L100 !== '' ? ' · ' + String(r.L100).replace('.', ',') + ' L/100 km' : ''), 4000);
+    if (r.AVISO) toast('⚠ ' + r.AVISO, 6000);
+    vComb();
+  }).catch(function(e) { if (String(e.message) !== 'SESION') cbError(e.message); b.disabled = false; b.textContent = 'Guardar la carga'; });
+}
+function cbVerFotos(a, b, c) {
+  var ids = [a, b, c], vuelve = CL.tab; marcoVisible(false); window.scrollTo(0, 0);
+  $('vista').innerHTML = cabecera('Fotos de la carga', '', 'ir(\'' + vuelve + '\')') + '<div class="body">' + CB_FOTOS.map(function(x, i) { return '<div class="card pad"><div class="t">' + x[1] + '</div><div id="cbv-' + i + '" class="s" style="margin-top:6px">' + (ids[i] ? 'Cargando…' : 'Sin foto') + '</div></div>'; }).join('') + '</div>';
+  ids.forEach(function(id, i) { if (!id) return; rpcImg('vt_as_img_get', { tok: CL.ses.token, nid: Number(id) }).then(function(r) { var el = $('cbv-' + i); if (el) el.innerHTML = r && r.ok ? '<img src="' + r.data + '" style="width:100%;border-radius:10px">' : 'No se pudo traer la foto'; }).catch(function() {}); });
+}
+// ── Mis choferes ──
+function vChoferes() {
+  cargando('Mis choferes', '');
+  api('gsCLI_Comb', {}).then(function(r) { CB.d = r; choPintar(); }).catch(function(e) { fallo('Mis choferes', e); });
+}
+function choPintar() {
+  var l = CB.d.CHOFERES, h = cabecera('Mis choferes', 'Los choferes que pueden cargar combustible en tus unidades') + '<div class="body">';
+  h += '<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="t">➕ Nuevo chofer</div>' +
+    '<div class="fld"><label>Apellido *</label><input class="in" id="ch-ap" autocomplete="off"></div>' +
+    '<div class="fld"><label>Nombre *</label><input class="in" id="ch-no" autocomplete="off"></div>' +
+    '<div class="fld"><label>DNI *</label><input class="in" id="ch-dni" inputmode="numeric" placeholder="Solo números"></div>' +
+    '<div class="fld"><label>Teléfono</label><input class="in" id="ch-tel" inputmode="tel"></div>' +
+    '<div id="ch-er"></div><button class="btn btn-p" id="ch-ok" onclick="choGuardar()">Guardar el chofer</button></div>';
+  h += '<div class="h2">' + l.length + ' chofer' + (l.length === 1 ? '' : 'es') + '</div>' + (l.length ? '<div class="card">' + l.map(function(c) {
+    return '<div class="row"><div class="rowb"><span class="t">' + esc(c.T) + '</span><button class="btn btn-l" style="height:34px;width:auto;font-size:13px;padding:0 10px" id="chb-' + c.V + '" onclick="choBaja(' + c.V + ')">Dar de baja</button></div><span class="s">DNI ' + esc(c.DNI || '—') + (c.TEL ? ' · ' + esc(c.TEL) : '') + '</span></div>'; }).join('') + '</div>' : '<div class="card pad s">Todavía no cargaste choferes.</div>');
+  $('vista').innerHTML = h + '<button class="btn btn-l" style="margin-top:6px" onclick="ir(\'comb\')">⛽ Ir a cargar combustible</button></div>';
+}
+function choGuardar() {
+  var g = function(id) { return String($(id).value).trim(); }, b = $('ch-ok'), er = $('ch-er'); er.innerHTML = '';
+  var o = { APELLIDO: g('ch-ap'), NOMBRE: g('ch-no'), DNI: g('ch-dni'), TELEFONO: g('ch-tel') };
+  if (o.APELLIDO.length < 2) { er.innerHTML = '<div class="err">Falta el apellido</div>'; return; }
+  if (o.NOMBRE.length < 2) { er.innerHTML = '<div class="err">Falta el nombre</div>'; return; }
+  var dn = o.DNI.replace(/\D/g, ''); if (dn.length < 7 || dn.length > 8) { er.innerHTML = '<div class="err">El DNI tiene que tener 7 u 8 números</div>'; return; }
+  b.disabled = true; b.textContent = 'Guardando…';
+  api('gsCLI_ChoferGuardar', o).then(function() { toast('Chofer guardado ✓'); vChoferes(); }).catch(function(e) { if (String(e.message) !== 'SESION') er.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; b.disabled = false; b.textContent = 'Guardar el chofer'; });
+}
+function choBaja(id) {
+  var b = $('chb-' + id); if (!b) return;
+  if (b.getAttribute('data-ok') !== '1') { b.setAttribute('data-ok', '1'); b.textContent = '¿Seguro? Tocá de nuevo'; b.style.color = 'var(--bad)'; setTimeout(function() { if (b) { b.removeAttribute('data-ok'); b.textContent = 'Dar de baja'; b.style.color = ''; } }, 4000); return; }
+  b.disabled = true; api('gsCLI_ChoferGuardar', { BAJA: 1, ID_CHOFER: id, MOTIVO: 'la empresa lo dio de baja' }).then(function() { toast('Chofer dado de baja'); vChoferes(); }).catch(function(e) { toast(e.message); b.disabled = false; });
+}
+// ── Estado de cuenta ──
+var CT = null;
+function vCuenta() {
+  cargando('Estado de cuenta', '');
+  api('gsCLI_Cuenta', {}).then(function(r) { CT = r; ctPintar(); }).catch(function(e) { fallo('Estado de cuenta', e); });
+}
+function ctPintar() {
+  var s = CT.SALDO, h = cabecera('Estado de cuenta', esc(CT.EMPRESA) + (CT.CUIT ? ' · CUIT ' + esc(CT.CUIT) : '')) + '<div class="body">';
+  h += '<div class="kpis"><div class="kpi"><span>' + (s > 0.005 ? 'Saldo a pagar' : (s < -0.005 ? 'Saldo a tu favor' : 'Cuenta')) + '</span><b style="font-size:22px;color:' + (s > 0.005 ? 'var(--bad)' : 'var(--green)') + '">' + (Math.abs(s) > 0.005 ? cbPlata(Math.abs(s)) : 'Al día') + '</b></div><div class="kpi"><span>Movimientos</span><b>' + CT.MOVS.length + '</b></div></div>';
+  h += '<button class="btn btn-l" onclick="ctImprimir()">🖨 Descargar o imprimir el estado de cuenta</button>';
+  h += '<div class="h2">Movimientos (el más nuevo arriba)</div>' + (CT.MOVS.length ? '<div class="card">' + CT.MOVS.slice().reverse().map(function(m) {
+    return '<button class="row" style="width:100%;background:none;border:0;text-align:left;' + (m.COMP ? 'cursor:pointer' : '') + '"' + (m.COMP ? ' onclick="ctComp(' + m.ID + ')"' : '') + '><div class="rowb"><span class="t">' + esc(m.CONCEPTO.replace(/ — .*$/, '')) + '</span><span class="num" style="font-weight:700;color:' + (m.DEBE !== '' ? 'var(--fg)' : 'var(--green)') + '">' + (m.DEBE !== '' ? cbPlata(m.DEBE) : '− ' + cbPlata(m.HABER)) + '</span></div>' +
+      '<span class="s">' + fch(m.FECHA) + ' · saldo ' + cbPlata(m.SALDO) + (m.COMP ? ' · tocá para ver' : '') + '</span></button>'; }).join('') + '</div>' : '<div class="card pad s">No hay movimientos.</div>');
+  $('vista').innerHTML = h + '</div>';
+}
+function ctComp(id) {
+  marcoVisible(false); window.scrollTo(0, 0);
+  $('vista').innerHTML = cabecera('Comprobante', '', 'ir(\'cta\')') + '<div class="body"><div class="load">Cargando…</div></div>';
+  api('gsCLI_CuentaComp', { ID: id }).then(function(r) {
+    var h = cabecera(r.TIPO === 'COBRO' ? 'Pago ' + r.NRO : (r.TIPO_COMP || 'Comprobante').replace(/_/g, ' ') + ' ' + r.NRO, fch(r.FECHA) + (r.ESTADO && /ANUL/.test(r.ESTADO) ? ' · ANULADO' : ''), 'ir(\'cta\')') + '<div class="body">';
+    if (r.TIPO === 'COBRO') {
+      h += '<div class="h2">Comprobantes que se pagaron</div><div class="card">' + (r.DET.length ? r.DET.map(function(x) { return '<div class="row"><div class="rowb"><span class="t">' + esc(x.NRO) + '</span><span class="num">' + cbPlata(x.IMPORTE) + '</span></div></div>'; }).join('') : '<div class="row s">A cuenta</div>') + '</div>' +
+        '<div class="h2">Forma de pago</div><div class="card">' + r.PAGOS.map(function(x) { return '<div class="row"><div class="rowb"><span class="t">' + esc(x.FORMA === 'SISTEMA_VIEJO' ? 'Recibo del sistema anterior' : x.FORMA.replace(/_/g, ' ').toLowerCase()) + '</span><span class="num">' + cbPlata(x.IMPORTE) + '</span></div>' + (x.DETALLE ? '<span class="s">' + esc(x.DETALLE) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
+        '<div class="card pad"><div class="rowb"><span class="t">Total pagado</span><b class="num">' + cbPlata(r.TOTAL) + '</b></div></div>';
+    } else {
+      h += '<div class="card">' + r.ITEMS.map(function(i) { return '<div class="row"><div class="rowb"><span class="t">' + esc(i.NOMBRE) + '</span><span class="num">' + cbPlata(i.SUBTOTAL) + '</span></div><span class="s">Cantidad ' + esc(i.CANT) + ' · neto ' + cbPlata(i.NETO) + '</span></div>'; }).join('') + '</div>' +
+        '<div class="card pad" style="display:flex;flex-direction:column;gap:4px"><div class="rowb"><span class="s">Neto</span><span class="num">' + cbPlata(r.NETO) + '</span></div><div class="rowb"><span class="s">IVA</span><span class="num">' + cbPlata(r.IVA) + '</span></div><div class="rowb"><span class="t">Total</span><b class="num">' + cbPlata(r.TOTAL) + '</b></div>' +
+        (r.SALDO !== undefined && r.SALDO !== '' && !/^NC/.test(r.TIPO_COMP) ? '<div class="rowb"><span class="s">Falta pagar</span><b class="num" style="color:' + (Number(r.SALDO) > 0.005 ? 'var(--bad)' : 'var(--green)') + '">' + cbPlata(r.SALDO) + '</b></div>' : '') +
+        (r.CAE ? '<div class="s">CAE ' + esc(r.CAE) + (r.CAE_VTO ? ' · vence ' + esc(r.CAE_VTO) : '') + '</div>' : '') + '</div>';
+    }
+    $('vista').innerHTML = h + '</div>';
+  }).catch(function(e) { fallo('Comprobante', e); });
+}
+function ctImprimir() {
+  var f = function(n) { return Number(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var html = '<!doctype html><html><head><meta charset="utf-8"><title>Estado de cuenta ' + esc(CT.EMPRESA) + '</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:18px;color:#111}h1{font-size:17px;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #999;padding:4px 5px;text-align:left}th{background:#eee;font-size:10px}.n{text-align:right;white-space:nowrap}.enc{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:6px}@page{size:A4;margin:10mm}</style></head><body>' +
+    '<div class="enc"><div><h1>ESTADO DE CUENTA</h1>VULCAN TREAD NEUMÁTICOS S.R.L. · Salta</div><div style="text-align:right"><b>' + esc(CT.EMPRESA) + '</b><br>CUIT ' + esc(CT.CUIT || '—') + '<br>Al ' + fch(Date.now()) + '</div></div>' +
+    '<table><thead><tr><th>Fecha</th><th>Concepto</th><th>Comprobante</th><th class="n">Debe</th><th class="n">Haber</th><th class="n">Saldo</th></tr></thead><tbody>' +
+    CT.MOVS.map(function(m) { return '<tr><td>' + fch(m.FECHA) + '</td><td>' + esc(m.CONCEPTO.replace(/ — .*$/, '')) + '</td><td>' + esc(m.NRO) + '</td><td class="n">' + (m.DEBE !== '' ? f(m.DEBE) : '') + '</td><td class="n">' + (m.HABER !== '' ? f(m.HABER) : '') + '</td><td class="n"><b>' + f(m.SALDO) + '</b></td></tr>'; }).join('') +
+    '</tbody></table><p style="font-size:13px;font-weight:700">' + (CT.SALDO > 0.005 ? 'Saldo a pagar: $ ' + f(CT.SALDO) : (CT.SALDO < -0.005 ? 'Saldo a favor: $ ' + f(-CT.SALDO) : 'Cuenta al día')) + '</p></body></html>';
+  var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+  fr.onload = function() { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { toast('No se pudo abrir la impresión'); } setTimeout(function() { fr.remove(); }, 60000); };
+  fr.srcdoc = html;
+}
+
 function vAvisos() {
   var r = CL.data.ini; if (!r) { ir('ini'); return; }
   marcoVisible(true); window.scrollTo(0, 0); var em = $('emg'); if (em) em.style.display = '';
