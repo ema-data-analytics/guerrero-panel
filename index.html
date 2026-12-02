@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "nc011220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "rel021220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1147,10 +1147,16 @@ function showModal(html, cls) {
   cls = cls || '';
   var o=document.createElement('div');o.className='mo';
   o.innerHTML='<div class="md '+cls+'">'+html+'</div>';
-  o.addEventListener('click',function(e){if(e.target===o)o.remove();});
+  // 02/12/2026 (Anibal): si la ventana tiene algo escrito, tocar afuera (o ATRÁS) no la cierra: hay que Guardar o Cancelar
+  var sucio=function(e){ if(e && e.isTrusted===false) return; o.setAttribute('data-sucio','1'); };
+  o.addEventListener('input',sucio,true); o.addEventListener('change',sucio,true);
+  o.addEventListener('click',function(e){if(e.target===o){ if(modalSucioAviso(o)) return; o.remove(); }});
   $id('modals').appendChild(o);
   return o;
 }
+var MODAL_SUCIO_TXT = 'No podés salir: tenés una carga sin guardar. Tocá Guardar o Cancelar';
+function modalSucioAviso(o) { if (!o || o.getAttribute('data-sucio') !== '1') return false; if (typeof toast === 'function') toast(MODAL_SUCIO_TXT, 'w'); var md = o.querySelector('.md'); if (md) { md.style.transition = 'transform .08s'; md.style.transform = 'scale(1.02)'; setTimeout(function() { md.style.transform = ''; }, 160); } return true; }
+window.addEventListener('beforeunload', function(e) { if (document.querySelector('#modals .mo[data-sucio="1"]')) { e.preventDefault(); e.returnValue = ''; return ''; } });
 
 function closeModal(){const m=document.querySelector('.mo');if(m)m.remove();}
 // Pregunta y confirmación con ventana propia (no se usan las del navegador: en la tablet traban la pantalla)
@@ -1521,7 +1527,7 @@ function histHayVentana() {
   // Lista de precios: foto agrandada y hoja de cotización / listas PDF (se cierran con ATRÁS, la cotización queda guardada)
   var fv = $id('pn-fv'); if (fv) { fv.remove(); return true; }
   var po = $id('pn-ov'); if (po) { po.remove(); return true; }
-  var m = document.querySelectorAll('#modals .mo'); if (m.length) { m[m.length - 1].remove(); return true; }
+  var m = document.querySelectorAll('#modals .mo'); if (m.length) { var ult = m[m.length - 1]; if (modalSucioAviso(ult)) return true; ult.remove(); return true; }
   return false;
 }
 document.addEventListener('click', function(e) {
@@ -1536,6 +1542,8 @@ window.addEventListener('popstate', function(e) {
   if (!SES) return;
   var st = e.state;
   if (histHayVentana()) { if (_hist.actual) histPush(_hist.actual); return; }
+  // ATRÁS desde el mapa de cubiertas de una orden: vuelve a la orden
+  if (_hist.actual && _hist.actual.sub === 'mapa' && typeof FLM_ !== 'undefined' && FLM_.orden && typeof flpVolverOrden === 'function') { _hist.actual = st && st.ema ? st : { ema: 1, page: _hist.pagina }; flpVolverOrden(); return; }
   if (!st || !st.ema || !st.page) {
     if (_hist.actual) histPush(_hist.actual);
     toast('Estás en el inicio. Para salir usá ⏻', 'b');
@@ -1718,7 +1726,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021328';
+var EMA_BUILD = '202612021530';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -19176,6 +19184,10 @@ async function flCfgReactivar(id) { var x = await gsRun('gsCB_CatAnular', { TABL
 // ════════════════════════════════════════════════════════════════
 var FLM_ = { d: null, eq: '', cli: '', sel: null, drag: null };
 function flmCubTxt(c) { return c ? (c.MARCA || 'sin marca') + ' · ' + (c.MEDIDA || '') + (c.FAB ? ' · ' + c.FAB : '') : ''; }
+// Color por dibujo (02/12/2026, Anibal): hasta 3 mm rojo · de 3,01 a 5 mm amarillo · más de 5 mm verde · sin medir gris
+function flmMm(c) { if (!c || c.PROF === '' || c.PROF === null || c.PROF === undefined) return null; var n = Number(String(c.PROF).replace(',', '.')); return isNaN(n) ? null : n; }
+function flmColorMm(c) { if (!c) return '#ffffff'; var n = flmMm(c); if (n === null) return '#e5e7eb'; if (n <= 3) return '#f87171'; if (n <= 5) return '#fde047'; return '#86efac'; }
+function flmLeyendaMm(imp) { var b = imp ? 'border:1px solid #999;' : ''; return '<span style="' + b + 'background:#f87171;padding:1px 8px">hasta 3 mm</span> <span style="' + b + 'background:#fde047;padding:1px 8px">3,01 a 5 mm</span> <span style="' + b + 'background:#86efac;padding:1px 8px">más de 5 mm</span> <span style="' + b + 'background:#e5e7eb;padding:1px 8px">sin medir</span>'; }
 function flmColor(c) { if (!c) return '#ffffff'; if (c.GRAV === 2) return '#fecaca'; if (c.GRAV === 1) return '#fde68a'; if (c.GRAV === 0) return '#bbf7d0'; return '#e0f2fe'; }
 async function flmCargar(idEq) {
   var r, k = 'vt_flm_' + (idEq || ''); FLM_.offline = 0;
@@ -19217,10 +19229,10 @@ function flmListaEq() {
 }
 function flmUnidadBloque(u, esAcop) {
   var monta = {}; (u.MONT || []).forEach(function(m) { monta[m.ID_POS] = m; });
-  var sel = FLM_.sel, dib = u.CFG ? flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 340, eq: u.ID, click: 'flmClickPos', fn: function(p) { var m = monta[p.ID], c = m && m.C;
+  var sel = FLM_.sel, dib = u.CFG ? flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 340, eq: u.ID, click: 'flmClickPos', pintar: 1, fn: function(p) { var m = monta[p.ID], c = m && m.C;
       var esSel = sel && sel.t === 'POS' && String(sel.eq) === String(u.ID) && String(sel.pos) === String(p.ID);
       if (!c && flqPend(u.ID, p.ID)) return { fill: '#e5e7eb', txt: 'pendiente', txt2: 'sin enviar', tit: p.COD + ' · cargada sin señal, falta enviar', sel: esSel, borde: esSel ? '#2563eb' : '#64748b', vacia: false };
-      return { fill: flmColor(c), txt: c ? c.MARCA : '', txt2: c ? (c.PROF !== '' ? c.PROF + ' mm' : '') : 'vacía', tit: p.COD + (c ? ' · ' + flmCubTxt(c) + (c.DOT ? ' · DOT ' + c.DOT : '') : ' · vacía'), sel: esSel, borde: esSel ? '#2563eb' : '#1e293b', vacia: !c }; } })
+      return { fill: flmColorMm(c), txt: c ? c.MARCA : '', txt2: c ? (flmMm(c) !== null ? String(c.PROF).replace('.', ',') + ' mm' : 'sin medir') : 'vacía', tit: p.COD + (c ? ' · ' + flmCubTxt(c) + (c.DOT ? ' · DOT ' + c.DOT : '') : ' · vacía'), sel: esSel, borde: esSel ? '#2563eb' : '#1e293b', vacia: !c }; } })
     : '<div class="al">Esta unidad no tiene configuración de ejes. Asignala en Equipos → Modificar.</div>';
   return '<div class="card mb2" style="' + (esAcop ? 'border-top:6px solid #94a3b8' : '') + '"><div class="card-hd"><span class="card-title">' + (esAcop ? '⛓ ' : '🚚 ') + pcEsc(u.IDENT) + ' · ' + pcEsc((u.MARCA + ' ' + u.MODELO).trim()) + '</span><span class="tdim" style="font-size:12px">' + (u.CFG ? pcEsc(u.CFG.NOMBRE) : '') + ' · ' + (esAcop ? 'km ' + Number(u.KM || 0).toLocaleString('es-AR') + ' acumulados' : Number(u.KM || 0).toLocaleString('es-AR') + ' km') + '</span></div>' +
     '<div class="card-body"><div class="fl-map">' + dib + '</div>' + (esAcop && u.ENGANCHE ? '<div class="mt2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tdim" style="font-size:12px">Enganchado ' + pcEsc(u.ENGANCHE.NRO) + ' desde ' + fmtD(u.ENGANCHE.DESDE) + ' (km camión ' + Number(u.ENGANCHE.KM_DESDE).toLocaleString('es-AR') + ')</span>' + flBtn('btn-s', '⛓ Desenganchar / traspaso', 'flmDesenganchar(' + u.ENGANCHE.ID + ',' + u.ID + ')') + '</div>' : '') + '</div></div>';
@@ -19253,8 +19265,9 @@ function flmMapa() {
       '<b>Mapa de la unidad (sin orden)</b><span class="tdim">Esta unidad ya tiene su mapa. Cada trabajo nuevo (montaje, rotación, alineado, balanceo, reparación) va con su orden: abrila acá y desde la orden se vuelve a este mapa. Lo que cargues sin orden no queda en ningún trabajo ni se cobra.</span>' :
       '<b>Primera carga de la unidad</b><span class="tdim">Tocá cada rueda y dá de alta la cubierta que tiene (o «📋 Relevar rueda por rueda»). Para registrar lo que ya tenía no hace falta orden. Si esas cubiertas las pusieron ustedes, es un trabajo: abrí primero la orden.</span>') + flBtn('btn-p', '＋ Abrir orden en campo para ' + pcEsc(FLM_.d.UNIDAD.IDENT), 'flmAbrirOrden()') + '</div>' : '');
   var banS = FLM_.offline ? '<div class="al mb2" style="background:#fee2e2;border-color:#ef4444"><b>📵 Sin señal</b> · mostrando el mapa guardado ' + (FLM_.offline > 1 ? 'el ' + new Date(FLM_.offline).toLocaleString('es-AR', { hour12: false }) : '') + '. Lo que cargues queda en el celular y se envía solo cuando vuelva la señal.</div>' : '';
-  $id('flm-body').innerHTML = banS + banO + '<div class="flm-g"><div>' + izq + '</div>' + der + '</div>' +
-    '<div class="tdim" style="font-size:12px;margin-top:6px">Colores: <span style="background:#bbf7d0;padding:0 6px">bien</span> <span style="background:#fde68a;padding:0 6px">observar</span> <span style="background:#fecaca;padding:0 6px">sacar</span> <span style="background:#e0f2fe;padding:0 6px">sin medir</span> · línea punteada = posición vacía · eje punteado = flotante</div>';
+  var barI = FLM_.d && FLM_.d.UNIDAD ? '<div class="mb2" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + flBtn('btn-p', '🖨 Imprimir / PDF del mapa', 'flmImprimir()', 'Hoja con el mapa pintado por milímetros y la planilla rueda por rueda: se imprime o se guarda en PDF') + '<span class="tdim" style="font-size:12px">Dibujo: ' + flmLeyendaMm(false) + '</span></div>' : '';
+  $id('flm-body').innerHTML = banS + banO + barI + '<div class="flm-g"><div>' + izq + '</div>' + der + '</div>' +
+    '<div class="tdim" style="font-size:12px;margin-top:6px">Dibujo: ' + flmLeyendaMm(false) + ' · línea punteada = posición vacía · eje punteado = flotante</div>';
   flmFicha(); flmArrastre();
   if (FLM_.sel && FLM_.sel.t === 'POS' && window.innerWidth < 800) { var fi = $id('flm-ficha'); if (fi) fi.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
 }
@@ -19361,7 +19374,44 @@ function flmAccion(cod, idCasco, eq, pos, lugar) {
     '<div class="fg"><label class="fl">Dibujo (mm)</label><input class="fi" id="flm-prof" inputmode="decimal"></div><div class="fg"><label class="fl">Presión (PSI)</label><input class="fi" id="flm-pres" inputmode="decimal"></div>' +
     (FLM_.orden && cod === 'INSPECCION' ? '<div class="fg full"><label class="fl">¿Qué hay que hacer con esta cubierta? <span class="tdim">(queda en la orden y va al presupuesto)</span></label><select class="fs" id="flm-hacer" data-nofiltro>' + FLM_HACER.map(function(x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></div>' : '') +
     '<div class="fg full"><label class="fl">Observaciones</label><input class="fi" id="flm-obs"></div></div></div>' +
-    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flm-ok" onclick="flmAccionOk()">Confirmar</button></div>');
+    '<div class="mf" style="flex-wrap:wrap;gap:6px">' + (cod === 'INSPECCION' && mo ? '<button class="btn btn-s" style="margin-right:auto" onclick="flmCorregir(' + idCasco + ')">✏ Corregir datos</button><button class="btn btn-s" style="color:#b91c1c" onclick="flmSacar(' + idCasco + ')">↩ Me equivoqué: sacar esta cubierta</button>' : '') + '<button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flm-ok" onclick="flmAccionOk()">Confirmar</button></div>');
+}
+// 02/12/2026 (Anibal): corregir lo que se cargó mal en el mapa
+function flmCubMontada(id) { var r = null; flmTodas().forEach(function(u) { (u.MONT || []).forEach(function(m) { if (m.C && String(m.C.ID) === String(id)) r = { C: m.C, U: u, POS: m.ID_POS }; }); }); return r; }
+function flmCorregir(id) {
+  var x = flmCubMontada(id), d = FLM_.d; if (!x) { toast('No encontré la cubierta en el mapa', 'r2'); return; }
+  var c = x.C, idMar = ''; (d.MARCAS_CUB || []).forEach(function(m) { if (String(m.T).toUpperCase() === String(c.FAB || '').toUpperCase()) idMar = m.V; });
+  var op = function(arr, sel) { return arr.map(function(v) { var vv = typeof v === 'string' ? v : v.V, tt = typeof v === 'string' ? v : v.T; return '<option value="' + pcEsc(vv) + '"' + (String(vv) === String(sel || '') ? ' selected' : '') + '>' + pcEsc(tt) + '</option>'; }).join(''); };
+  closeModal();
+  showModal('<div class="mh"><span class="mt">✏ Corregir datos · ' + pcEsc(x.U.IDENT + ' ' + flmPosCod(x.U.ID, x.POS)) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><div class="fl-frm">' +
+    '<div class="fg"><label class="fl">Medida *</label><select class="fs" id="flc-med" data-filtro><option value="">— elegí —</option>' + op(d.MEDIDAS || [], c.MEDIDA) + '</select></div>' +
+    '<div class="fg"><label class="fl">Marca del fabricante * <span class="tdim">(si no está, escribila y agregala)</span></label><select class="fs" id="flc-mar" data-filtro data-agregar data-agregar-fn="flaMarcaNueva"><option value="">— elegí —</option>' + op(d.MARCAS_CUB || [], idMar) + '</select></div>' +
+    '<div class="fg"><label class="fl">DOT <span class="tdim">(como está en la cubierta; si no se lee, vacío)</span></label><input class="fi" id="flc-dot" style="text-transform:uppercase" value="' + pcEsc(c.DOT || '') + '"></div>' +
+    '<div class="fg"><label class="fl">Marca grabada *</label><input class="fi" id="flc-mk" style="text-transform:uppercase" value="' + pcEsc(c.MARCA || '') + '"></div>' +
+    '<div class="fg"><label class="fl">Es</label><select class="fs" id="flc-ori" data-nofiltro><option value="CASCO_CLIENTE"' + (c.ORIGEN === 'NUEVA' ? '' : ' selected') + '>Usada / recapada</option><option value="NUEVA"' + (c.ORIGEN === 'NUEVA' ? ' selected' : '') + '>Nueva</option></select></div>' +
+    '<div class="fg full"><label class="fl">¿Qué se corrigió? *</label><input class="fi" id="flc-mot" placeholder="Ej.: el DOT estaba mal, la marca era Fate"></div>' +
+    '<div class="fg full tdim" style="font-size:12px">Los mm, la presión y el estado se corrigen tocando la rueda y cargando la medición de nuevo.</div></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="flc-ok" onclick="flmCorregirOk(' + c.ID + ')">Guardar corrección</button></div>');
+}
+async function flmCorregirOk(id) {
+  if (!$v('flc-med')) { toast('Elegí la medida', 'r2'); return; } if (!$v('flc-mar')) { toast('Elegí la marca del fabricante', 'r2'); return; }
+  if (!$v('flc-mk').trim()) { toast('La marca grabada no puede quedar vacía', 'r2'); return; } if ($v('flc-mot').trim().length < 3) { toast('Escribí qué se corrigió', 'r2'); return; }
+  var b = $id('flc-ok'); b.disabled = true; b.textContent = 'Guardando…';
+  try { var r = await gsRun('gsCB_CascoCorregir', { ID_CASCO: id, MEDIDA: $v('flc-med'), ID_MARCA: $v('flc-mar'), DOT: $v('flc-dot').toUpperCase(), MARCA: $v('flc-mk').toUpperCase(), ORIGEN: $v('flc-ori'), MOTIVO: $v('flc-mot').trim() });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo corregir', 'r2'); return; }
+    closeModal(); toast('Corregido ✓ ' + (r.MARCA || ''), 'g'); var eqA = FLM_.eq; await flmCargar(eqA);
+  } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = 'Guardar corrección'; } }
+}
+async function flmSacar(id) {
+  var x = flmCubMontada(id); if (!x) { toast('No encontré la cubierta en el mapa', 'r2'); return; }
+  closeModal();
+  var m = await uiPedir('Sacar la cubierta ' + x.C.MARCA + ' de ' + x.U.IDENT + ' ' + flmPosCod(x.U.ID, x.POS) + ' (la rueda queda vacía para cargarla de nuevo). ¿Por qué?', { obligatorio: true, ayuda: 'Ej.: me equivoqué de rueda / no era esa cubierta' });
+  if (m === null) return;
+  try { var r = await gsRun('gsCB_RelevarDeshacer', { ID_CASCO: id, MOTIVO: m });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo sacar', 'r2'); return; }
+    toast('Listo: la rueda ' + flmPosCod(x.U.ID, x.POS) + ' quedó vacía' + (r.TAREAS ? ' y se anularon ' + r.TAREAS + ' tarea(s) de la orden' : '') + '. Tocala para cargar la correcta', 'g');
+    var eqA = FLM_.eq; FLM_.sel = null; await flmCargar(eqA);
+  } catch (e) { toast(e.message, 'r2'); }
 }
 async function flmAccionOk() {
   var a = FLM_.acc, b = $id('flm-ok'), o = { COD: a.COD, ID_CASCO: a.ID_CASCO, ID_EQUIPO: a.ID_EQUIPO, ID_POSICION: a.ID_POSICION, ID_EQUIPO_DEST: a.ID_EQUIPO_DEST, KM: $id('flm-km') ? $v('flm-km').replace(/\./g, '') : '', EN_LLANTA: $id('flm-llanta') ? ($id('flm-llanta').checked ? 1 : 0) : '', ID_CAUSA: $id('flm-cau') ? $v('flm-cau') : '', OBS: $v('flm-obs'), ID_ORDEN: FLM_.orden ? FLM_.orden.ID : '' };
@@ -19531,9 +19581,9 @@ async function flmImprimir() {
       (hacer.length ? '<table class="det" style="margin-top:6px"><thead><tr><th>Unidad</th><th>Rueda</th><th>Cubierta</th><th>Cómo está</th><th>Qué hay que hacer</th></tr></thead><tbody>' + hacer.map(function(x) { return '<tr><td>' + pcEsc(x.UNIDAD) + '</td><td>' + pcEsc(x.POS || '') + '</td><td>' + pcEsc(x.C ? x.C.MARCA + (x.C.MEDIDA ? ' · ' + x.C.MEDIDA : '') + (x.C.DOT ? ' · DOT ' + x.C.DOT : '') : '') + '</td><td>' + pcEsc(String(x.OBS || '').replace(/^Relevamiento: /, '')) + '</td><td><b>' + pcEsc({ DESMONTAJE_TALLER: 'Recapar', REPARACION: 'Reparar', DESMONTAJE: 'Cambiar por otra' }[x.COD] || x.TAREA) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<div style="font-size:12.5px;margin-top:4px">' + (d.UNIDAD && d.UNIDAD.MONT && d.UNIDAD.MONT.length ? 'Todas las cubiertas relevadas siguen rodando.' : 'Todavía no se relevó ninguna cubierta de esta unidad.') + '</div>') + '</div>';
   } else c += '<div style="font-size:13px;margin:4px 0 8px"><b>Estado de la unidad al ' + hoy + '</b>' + (o ? ' · orden ' + pcEsc(o.NRO) + ' (no se pudo leer el detalle)' : ' · sin orden de trabajo') + '</div>';
   flmTodas().forEach(function(u) { var monta = {}; (u.MONT || []).forEach(function(m) { monta[m.ID_POS] = m; });
-    c += '<h2>' + pcEsc(u.IDENT + ' · ' + (u.CFG ? u.CFG.NOMBRE : '')) + '</h2>' + (u.CFG ? '<div style="text-align:center">' + flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 320, pintar: 1, fn: function(p) { var m = monta[p.ID]; return { fill: m ? flmColorEst(m.C.EST) : '#fff', txt: m ? m.C.MARCA : '', txt2: m && m.C.PROF !== '' ? m.C.PROF + ' mm' : '', vacia: !m }; } }) + '</div>' +
-      '<div style="text-align:center;font-size:11px;margin:4px 0 6px"><span style="background:#bbf7d0;padding:1px 8px;border:1px solid #999">Bien</span> <span style="background:#fde68a;padding:1px 8px;border:1px solid #999">Para recapar</span> <span style="background:#fed7aa;padding:1px 8px;border:1px solid #999">Observación (presión, desgaste irregular, corte)</span> <span style="background:#fca5a5;padding:1px 8px;border:1px solid #999">Dañada (ampolla, separación, rota)</span></div>' : '') +
-      '<table class="det"><thead><tr><th>Rueda</th><th>Marca grabada</th><th>DOT</th><th>Medida</th><th>Fabricante</th><th>Dibujo</th><th>Estado</th></tr></thead><tbody>' + (u.CFG ? u.CFG.POS.map(function(p) { var m = monta[p.ID], x = m && m.C; return '<tr><td>' + pcEsc(p.COD) + '</td><td>' + pcEsc(x ? x.MARCA : '') + '</td><td>' + pcEsc(x ? x.DOT : '') + '</td><td>' + pcEsc(x ? x.MEDIDA : '') + '</td><td>' + pcEsc(x ? x.FAB : '') + '</td><td>' + (x && x.PROF !== '' ? x.PROF + ' mm' : '') + '</td><td>' + pcEsc(x ? x.EST : '') + '</td></tr>'; }).join('') : '') + '</tbody></table>'; });
+    c += '<h2>' + pcEsc(u.IDENT + ' · ' + (u.CFG ? u.CFG.NOMBRE : '')) + '</h2>' + (u.CFG ? '<div style="text-align:center">' + flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 320, pintar: 1, fn: function(p) { var m = monta[p.ID]; return { fill: m ? flmColorMm(m.C) : '#fff', txt: m ? m.C.MARCA : '', txt2: m ? (flmMm(m.C) !== null ? String(m.C.PROF).replace('.', ',') + ' mm' : 'sin medir') : '', vacia: !m }; } }) + '</div>' +
+      '<div style="text-align:center;font-size:11px;margin:4px 0 6px"><b>Dibujo:</b> ' + flmLeyendaMm(true) + '</div>' : '') +
+      '<table class="det"><thead><tr><th>Rueda</th><th>Marca grabada</th><th>DOT</th><th>Medida</th><th>Fabricante</th><th>Dibujo</th><th>Estado</th></tr></thead><tbody>' + (u.CFG ? u.CFG.POS.map(function(p) { var m = monta[p.ID], x = m && m.C; return '<tr><td>' + pcEsc(p.COD) + '</td><td>' + pcEsc(x ? x.MARCA : '') + '</td><td>' + pcEsc(x ? x.DOT : '') + '</td><td>' + pcEsc(x ? x.MEDIDA : '') + '</td><td>' + pcEsc(x ? x.FAB : '') + '</td><td style="' + (x ? 'background:' + flmColorMm(x) + ';' : '') + 'font-weight:700">' + (x ? (flmMm(x) !== null ? String(x.PROF).replace('.', ',') + ' mm' : 'sin medir') : '') + '</td><td>' + pcEsc(x ? x.EST : '') + '</td></tr>'; }).join('') : '') + '</tbody></table>'; });
   pcImprimir('Mapa ' + d.UNIDAD.IDENT, c);
 }
 // ── Enganches de acoplados (ABM estándar) ──
@@ -19746,8 +19796,8 @@ async function flpSalidaOk() {
   } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = 'Registrar salida'; } }
 }
 // ── Trabajar en el mapa con la orden: cada movimiento queda con su orden ──
-function flpMapa(idOrden, idEq) { flpSinModales(); FLM_.orden = { ID: idOrden, NRO: FLP_.v.O.NRO, CLI: FLP_.v.O.ID_CLIENTE, EST: FLP_.v.O.ESTADO }; FLM_.relev = 1; FLM_.ordPd = null; flpDatos(FLP_.v.O.ID_CLIENTE).then(function(pd) { FLM_.ordPd = pd; }); FLM_.cli = FLP_.v.O.ID_CLIENTE; FLM_.eq = String(idEq); FL_.t = 'mapa'; renderFlota(); }
-function flpVolverOrden() { var id = FLM_.orden.ID; FLM_.orden = null; FL_.t = 'planes'; renderFlota().then(function() { flpVer(id); }); }
+function flpMapa(idOrden, idEq) { flpSinModales(); if (typeof histPush === 'function') histPush({ ema: 1, page: 'flota', sub: 'mapa' }); FLM_.orden = { ID: idOrden, NRO: FLP_.v.O.NRO, CLI: FLP_.v.O.ID_CLIENTE, EST: FLP_.v.O.ESTADO }; FLM_.relev = 1; FLM_.ordPd = null; flpDatos(FLP_.v.O.ID_CLIENTE).then(function(pd) { FLM_.ordPd = pd; }); FLM_.cli = FLP_.v.O.ID_CLIENTE; FLM_.eq = String(idEq); FL_.t = 'mapa'; renderFlota(); }
+function flpVolverOrden() { if (typeof _hist !== 'undefined' && _hist.actual && _hist.actual.sub === 'mapa') histReplace({ ema: 1, page: 'flota' }); var id = FLM_.orden.ID; FLM_.orden = null; FL_.t = 'planes'; renderFlota().then(function() { flpVer(id); }); }
 // ── Regreso: cada herramienta (volvió / falta / rota) y cuánto vuelve de cada insumo ──
 function flpRegreso() {
   var S = FLP_.v.SALIDA;
