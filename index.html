@@ -1718,7 +1718,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612021321';
+var EMA_BUILD = '202612021328';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -19528,7 +19528,7 @@ async function flmImprimir() {
       '</tbody></table><div style="font-size:12px;margin-top:4px">Movimientos de cubiertas cargados a esta orden: <b>' + (P.MOVS || 0) + '</b></div></div>';
     var hacer = (P.PLAN || []).filter(function(x) { return /^Relevamiento/.test(x.OBS || '') && x.COD !== 'SERVICIO' && x.ESTADO !== 'ANULADO'; });
     c += '<div style="border:2px solid #b45309;border-radius:8px;padding:8px 10px;margin:6px 0 10px;background:#fffbeb"><b style="font-size:15px">Resultado del relevamiento: lo que hay que hacer</b>' +
-      (hacer.length ? '<table class="det" style="margin-top:6px"><thead><tr><th>Unidad</th><th>Rueda</th><th>Cubierta</th><th>Cómo está</th><th>Qué hay que hacer</th></tr></thead><tbody>' + hacer.map(function(x) { return '<tr><td>' + pcEsc(x.UNIDAD) + '</td><td>' + pcEsc(x.POS || '') + '</td><td>' + pcEsc(x.C ? x.C.MARCA + (x.C.MEDIDA ? ' · ' + x.C.MEDIDA : '') + (x.C.DOT ? ' · DOT ' + x.C.DOT : '') : '') + '</td><td>' + pcEsc(String(x.OBS || '').replace(/^Relevamiento: /, '')) + '</td><td><b>' + pcEsc({ DESMONTAJE_TALLER: 'Recapar', REPARACION: 'Reparar', DESMONTAJE: 'Cambiar por otra' }[x.COD] || x.TAREA) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<div style="font-size:12.5px;margin-top:4px">Todas las cubiertas relevadas siguen rodando.</div>') + '</div>';
+      (hacer.length ? '<table class="det" style="margin-top:6px"><thead><tr><th>Unidad</th><th>Rueda</th><th>Cubierta</th><th>Cómo está</th><th>Qué hay que hacer</th></tr></thead><tbody>' + hacer.map(function(x) { return '<tr><td>' + pcEsc(x.UNIDAD) + '</td><td>' + pcEsc(x.POS || '') + '</td><td>' + pcEsc(x.C ? x.C.MARCA + (x.C.MEDIDA ? ' · ' + x.C.MEDIDA : '') + (x.C.DOT ? ' · DOT ' + x.C.DOT : '') : '') + '</td><td>' + pcEsc(String(x.OBS || '').replace(/^Relevamiento: /, '')) + '</td><td><b>' + pcEsc({ DESMONTAJE_TALLER: 'Recapar', REPARACION: 'Reparar', DESMONTAJE: 'Cambiar por otra' }[x.COD] || x.TAREA) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<div style="font-size:12.5px;margin-top:4px">' + (d.UNIDAD && d.UNIDAD.MONT && d.UNIDAD.MONT.length ? 'Todas las cubiertas relevadas siguen rodando.' : 'Todavía no se relevó ninguna cubierta de esta unidad.') + '</div>') + '</div>';
   } else c += '<div style="font-size:13px;margin:4px 0 8px"><b>Estado de la unidad al ' + hoy + '</b>' + (o ? ' · orden ' + pcEsc(o.NRO) + ' (no se pudo leer el detalle)' : ' · sin orden de trabajo') + '</div>';
   flmTodas().forEach(function(u) { var monta = {}; (u.MONT || []).forEach(function(m) { monta[m.ID_POS] = m; });
     c += '<h2>' + pcEsc(u.IDENT + ' · ' + (u.CFG ? u.CFG.NOMBRE : '')) + '</h2>' + (u.CFG ? '<div style="text-align:center">' + flDibujo(u.CFG.EJES, u.CFG.POS, { ancho: 320, pintar: 1, fn: function(p) { var m = monta[p.ID]; return { fill: m ? flmColorEst(m.C.EST) : '#fff', txt: m ? m.C.MARCA : '', txt2: m && m.C.PROF !== '' ? m.C.PROF + ' mm' : '', vacia: !m }; } }) + '</div>' +
