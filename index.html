@@ -904,12 +904,14 @@ function aplicarPermisosMenu() {
   document.querySelectorAll('.nav-item').forEach(function(el) {
     var ve = el.dataset.acc === 'ped-prov' ? tienePermiso('COMPRAS', 'VER') : puedeVerPagina(el.dataset.page) && ((el.dataset.page !== 'agenda' && el.dataset.page !== 'bitacora') || String((SES && SES.rol) || '').toUpperCase() === 'SUPER');
     if (ve && el.dataset.acc === 'app-cli') ve = /SUPER|ADMIN/.test(String((SES && SES.rol) || '').toUpperCase());
-    if (ve && rolMec()) ve = el.dataset.page === 'taller' && el.dataset.acc === 'mt-ord';
+    if (ve && rolMec()) ve = el.dataset.page === 'taller' && el.dataset.acc === 'mt-ord' && !!el.closest('.sb-grp[data-g="tll"]');   // una sola entrada: Taller › Órdenes
     if (ve && rolLinea() && el.dataset.page === 'produccion-cubiertas') ve = LINEA_SECCIONES.indexOf(String(el.dataset.acc || '').replace(/^pc-/, '')) !== -1;
     if (ve && SES && SES.planta === false && el.dataset.page === 'produccion-cubiertas') ve = PC_SECC_SUCURSAL.indexOf(String(el.dataset.acc || '').replace(/^pc-/, '')) !== -1;
     el.style.display = ve ? '' : 'none';
   });
   lineaActivar();
+  // El mecánico no ve el manual del sistema completo (su guía es aparte)
+  document.querySelectorAll('.nav-ext').forEach(function(a) { if (/manual/.test(a.getAttribute('href') || '')) a.style.display = rolMec() ? 'none' : ''; });
   // Entradas del menú: se ocultan las que no tienen ninguna opción visible para este usuario
   document.querySelectorAll('.sb-grp').forEach(function(g) {
     var hay = Array.prototype.some.call(g.querySelectorAll('.nav-item'), function(el) { return el.style.display !== 'none'; });
@@ -1731,7 +1733,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612031535';
+var EMA_BUILD = '202612031540';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
