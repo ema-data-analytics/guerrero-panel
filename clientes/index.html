@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612022046';
+var APP_VER = '202612031232';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -223,7 +223,7 @@ function ir(tab) {
   CL.tab = tab; marcoVisible(true); window.scrollTo(0, 0);
   var em = $('emg'); if (em) em.style.display = tab === 'ini' ? 'none' : '';
   ['ini', 'mec', 'gom', 'pre'].forEach(function(t) { var b = $('nv-' + t); if (b) b.className = t === tab ? 'on' : ''; });
-  ({ ini: vInicio, mec: vMecanica, gom: vGomeria, pre: vPrecurado, comb: vComb, cho: vChoferes, cta: vCuenta })[tab]();
+  ({ ini: vInicio, mec: vMecanica, gom: vGomeria, pre: vPrecurado, comb: vComb, cho: vChoferes })[tab]();
 }
 function cargando(tit, sub) { $('vista').innerHTML = cabecera(tit, sub) + '<div class="body"><div class="load">Cargando…</div></div>'; }
 function fallo(tit, e) { if (String(e.message) === 'SESION') return; $('vista').innerHTML = cabecera(tit) + '<div class="body"><div class="err">' + esc(e.message) + '</div><button class="btn btn-l" onclick="ir(CL.tab)">Probar de nuevo</button></div>'; }
@@ -303,7 +303,6 @@ function vInicio() {
       tile('cuenta()', ICO_G.cta, 'Mi cuenta', esAdmin() ? 'Vista previa' : 'Clave y datos', 0) +
       tile("ir('comb')", ICO_G.comb, 'Combustible', 'Cargar y ver el consumo', 0) +
       tile("ir('cho')", ICO_G.cho, 'Mis choferes', 'Alta y baja de choferes', 0) +
-      tile("ir('cta')", ICO_G.fac, 'Estado de cuenta', 'Facturas, pagos y saldo', 0) +
       tile('salirPreg()', ICO_G.sal, 'Salir', 'Cerrar la sesión', 0) + '</div>';
     h += '<div class="s" style="text-align:center;margin-top:4px">Los avisos también te llegan por WhatsApp de Vulcan.</div></div>';
     $('vista').innerHTML = h; armarRojo($('bt-rojo2'));
