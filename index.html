@@ -1731,7 +1731,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612031514';
+var EMA_BUILD = '202612031520';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -17828,7 +17828,7 @@ function mtOrdenVer() {
   h += '<div class="card mb3" id="mt-fotos-card"><div class="card-hd"><span class="card-title">📷 Fotos · antes y después</span></div><div class="card-body" id="mt-fotos"><div class="tdim">Cargando fotos…</div></div></div>';
   // Presupuesto (el mecánico solo ve en qué estado está: lo arma y lo aprueba administración)
   if (rolMec()) h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Presupuesto' + (P ? ' ' + pcEsc(P.NRO) : '') + '</span>' + (P ? mtBadge(P.ESTADO) : '') + '</div><div class="card-body"><div class="tdim">' +
-    (an ? 'La orden está anulada.' : !P ? 'Lo arma administración con lo que marcaste en el check list. Cuando el cliente lo apruebe, acá abajo aparecen las tareas para hacer.' : P.ESTADO === 'APROBADO' ? 'Aprobado por el cliente: las tareas están abajo, en <b>Trabajo y control final</b>.' : 'Esperando que el cliente lo apruebe. Todavía no se trabaja.') + '</div></div></div>';
+    (an ? 'La orden está anulada.' : !P ? 'Lo arma administración con lo que marcaste en el check list. Cuando el cliente lo apruebe, acá abajo aparecen las tareas para hacer.' : P.ESTADO === 'APROBADO' ? 'Aprobado por el cliente. Las tareas están abajo, en <b>Trabajo y control final</b>.' : 'Esperando que el cliente lo apruebe. Todavía no se trabaja.') + '</div></div></div>';
   else {
   h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Presupuesto' + (P ? ' ' + pcEsc(P.NRO) : '') + '</span>' + (P ? mtBadge(P.ESTADO) : '') + '</div><div class="card-body" id="mt-pres">';
   if (MT_.til) { h += mtTilHtml(); setTimeout(function() { if (MT_.til) mtTilTot(); }, 0); }
@@ -17921,7 +17921,8 @@ function mtTrabHtml(O, an) {
   var h = '<div class="card mb3" id="mt-trab"><div class="card-hd"><span class="card-title">Trabajo y control final</span>' + (tr.length ? '<span class="mt-bd ' + (nok === tr.length ? 'mt-b-g' : 'mt-b-o') + '">' + nok + ' de ' + tr.length + ' con control OK</span>' : '') + '</div><div class="card-body">';
   if (!tr.length) {
     h += '<div class="tdim mb2">Se arma una tarea por cada servicio aprobado (si el presupuesto solo tiene repuestos, una por equipo). Después a cada tarea se le elige el mecánico, él marca <b>Empecé</b> y <b>Terminé</b>, y el encargado hace el <b>control final</b>: OK o rechazo para rehacer.</div>' +
-      (est === 'APROBADA' && !an && mtPuede('AGREGAR') ? '<button class="btn btn-p" style="min-height:48px" id="mt-tr-armar" onclick="mtTrabArmar()">🛠 Armar el trabajo</button>' : '');
+      (est === 'APROBADA' && !an && rolMec() ? '<div class="al">El encargado arma el trabajo y te asigna las tareas. Cuando lo haga, aparecen acá.</div>' : '') +
+      (est === 'APROBADA' && !an && mtPuede('AGREGAR') && !rolMec() ? '<button class="btn btn-p" style="min-height:48px" id="mt-tr-armar" onclick="mtTrabArmar()">🛠 Armar el trabajo</button>' : '');
     return h + '</div></div>';
   }
   h += '<div class="mt-prog mb3"><div style="width:' + Math.round(nok * 100 / tr.length) + '%"></div></div>';
@@ -24485,7 +24486,7 @@ function renderInicioMovil() {
   var ops = mvOpciones(rol);
   el.innerHTML = '<div class="mv-wrap"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><div style="font-size:20px;font-weight:800">Hola, ' + pcEsc(((SES && SES.nombre) || '').split(' ')[0]) + '</div><div class="tdim" style="font-size:13px">¿Qué vas a hacer?</div></div>' +
     '<button class="btn btn-s btn-sm" onclick="doLogout()">Salir</button></div>' +
-    '<div class="mv-tiles">' + ops.map(function(o) { return '<div class="mv-tile" onclick="mvAbrir(\'' + o[0] + '\')"><span class="ic">' + o[1] + '</span>' + o[2] + '<small>' + o[3] + '</small></div>'; }).join('') +
+    '<div class="mv-tiles">' + ops.map(function(o) { return '<div class="mv-tile" onclick="mvAbrir(\'' + o[0] + '\')"><span class="ic">' + o[1] + '</span>' + o[2] + '<small>' + (o[0] === 'taller' && rolMec() ? 'Orden, check list, ruedas, fotos y tus tareas' : o[3]) + '</small></div>'; }).join('') +
     (admin ? '<div class="mv-tile" onclick="mvCompleto()"><span class="ic">💻</span>Sistema completo<small>Con el menú de la PC</small></div>' : '') + '</div>' +
     (ops.length ? '' : '<div class="al mt3">Tu usuario no tiene pantallas para el celular. Pedile al administrador los permisos.</div>') +
     '<button class="btn btn-s mt3" style="width:100%;min-height:48px" onclick="mvCompartir()">📲 Pasar el sistema a otro celular</button>' +
