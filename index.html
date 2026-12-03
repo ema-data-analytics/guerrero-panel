@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb021220266"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "mec031220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -824,6 +824,8 @@ var PC_SECC_SUCURSAL = ['otrab', 'cascos', 'hist'];
 var LINEA_PAGINAS = ['tablero-linea', 'recetas', 'produccion-cubiertas', 'inicio-movil'];
 var LINEA_SECCIONES = ['os', 'rech', 'herramental', 'equipos', 'alarmas', 'hist', 'pesaje', 'plan'];
 function rolLinea() { return String((SES && SES.rol) || '').toUpperCase() === 'LINEA_SOLO_VER'; }
+// Usuario MECANICO (03/12/2026, Anibal): solo las órdenes del taller (orden, check list, ruedas, fotos y sus tareas). Sin precios ni presupuestos.
+function rolMec() { return String((SES && SES.rol) || '').toUpperCase() === 'MECANICO'; }
 // Saca de la pantalla las columnas y renglones de precios y costos (el servidor ya no los manda)
 var LINEA_RX_COL = /^(\$|precio|costo|importe|neto|subtotal|total \$|rent|rentabilidad|margen|valor)/i;
 function lineaSinPrecios(root) {
@@ -854,6 +856,7 @@ function lineaHtmlSinPrecios(h) { if (!rolLinea()) return h; var d = document.cr
 
 function puedeVerPagina(page) {
   if (page === 'inicio-movil') return !!SES;
+  if (rolMec()) return page === 'taller';
   if (rolLinea()) return LINEA_PAGINAS.indexOf(page) !== -1 && !(SES && SES.planta === false);
   if (page === 'audios') return !!SES;
   if (page === 'pruebas') return !!SES;
@@ -901,6 +904,7 @@ function aplicarPermisosMenu() {
   document.querySelectorAll('.nav-item').forEach(function(el) {
     var ve = el.dataset.acc === 'ped-prov' ? tienePermiso('COMPRAS', 'VER') : puedeVerPagina(el.dataset.page) && ((el.dataset.page !== 'agenda' && el.dataset.page !== 'bitacora') || String((SES && SES.rol) || '').toUpperCase() === 'SUPER');
     if (ve && el.dataset.acc === 'app-cli') ve = /SUPER|ADMIN/.test(String((SES && SES.rol) || '').toUpperCase());
+    if (ve && rolMec()) ve = el.dataset.page === 'taller' && el.dataset.acc === 'mt-ord';
     if (ve && rolLinea() && el.dataset.page === 'produccion-cubiertas') ve = LINEA_SECCIONES.indexOf(String(el.dataset.acc || '').replace(/^pc-/, '')) !== -1;
     if (ve && SES && SES.planta === false && el.dataset.page === 'produccion-cubiertas') ve = PC_SECC_SUCURSAL.indexOf(String(el.dataset.acc || '').replace(/^pc-/, '')) !== -1;
     el.style.display = ve ? '' : 'none';
@@ -924,6 +928,7 @@ function aplicarPermisosMenu() {
 
 function primeraPaginaPermitida() {
   if (rolLinea()) return 'tablero-linea';
+  if (rolMec()) return 'taller';
   if (puedeVerPagina('dashboard')) return 'dashboard';
   var items = document.querySelectorAll('.nav-item');
   for (var i = 0; i < items.length; i++) {
@@ -1588,9 +1593,9 @@ async function appInit() {
   histReplace({ ema: 1, base: 1 });
   if (inicio) navTo(inicio);
   // Aviso de insumos por acabarse, una vez por ingreso
-  if (typeof cobAvisoInicio === 'function' && !window.EMA_MODO_TABLERO) setTimeout(cobAvisoInicio, 1500);
+  if (typeof cobAvisoInicio === 'function' && !window.EMA_MODO_TABLERO && !rolMec()) setTimeout(cobAvisoInicio, 1500);
   // Aviso de asistencia (quién falta hoy, certificados para revisar), una vez por ingreso
-  if (typeof asAvisoInicio === 'function' && !window.EMA_MODO_FICHAJE && !window.EMA_MODO_TABLERO) setTimeout(asAvisoInicio, 2500);
+  if (typeof asAvisoInicio === 'function' && !window.EMA_MODO_FICHAJE && !window.EMA_MODO_TABLERO && !rolMec()) setTimeout(asAvisoInicio, 2500);
 }
 
 async function loadConfig(cacheOnly) {
@@ -1726,7 +1731,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612022046';
+var EMA_BUILD = '202612031514';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -17628,6 +17633,7 @@ function mtTit() { return { ord: MT_.amb === 'planta' ? 'Órdenes de reparación
 function mtGrupo() { return MT_.vista === 'mp' || MT_.amb === 'planta' && MT_.vista === 'ord' ? 'Planta' : (MT_.vista === 'eq' ? 'Servicios a empresas' : 'Taller'); }
 async function renderTaller() {
   var el = $id('page-taller'); if (!el) return;
+  if (rolMec()) { MT_.vista = 'ord'; MT_.amb = 'cli'; }
   if (window._menuAcc && String(window._menuAcc).indexOf('mt-') === 0) { MT_.vista = String(window._menuAcc).substring(3); MT_.amb = MT_.vista === 'mp' ? 'planta' : (MT_.vista === 'ord' ? 'cli' : (MT_.amb || 'cli')); MT_.nueva = false; MT_.ord = null; MT_.oe = null; MT_.eqNuevo = false; window._menuAcc = ''; }
   el.innerHTML = '<div class="mb3" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span id="mt-tit" style="font-size:20px;font-weight:800">🔧 ' + mtTit() + '</span><span class="tdim" style="font-size:13px">' + mtGrupo() + '</span></div><div id="mt-body"><div class="tdim" style="padding:20px">Cargando…</div></div>';
   await mtRecargar();
@@ -17638,6 +17644,7 @@ async function mtRecargar() {
   mtPintar();
 }
 function mtPintar() {
+  if (rolMec()) { MT_.vista = 'ord'; MT_.amb = 'cli'; MT_.til = null; MT_.lin = null; }
   var pt = $id('mt-tit'); if (pt) pt.textContent = '🔧 ' + mtTit(); var pg = pt && pt.nextElementSibling; if (pg) pg.textContent = mtGrupo();
   if (MT_.vista === 'eq') return mtEquipos();
   if (MT_.vista === 'cat') return mtCatalogo();
@@ -17684,13 +17691,13 @@ function mtOrdGrilla() {
       var an = o.ESTADO === 'ANULADA', r = 0, t = 0, no = 0; o.EQUIPOS.forEach(function(e) { r += e.RESP; t += e.TOTAL; no += e.NO; });
       // 20/11/2026 (Anibal): los botones van primero (en el celular se ven sin deslizar) y después las columnas que más importan
       return '<tr' + (an ? ' style="opacity:.6"' : '') + '><td><div class="mt-acc6">' + mtBtn('btn-s', '👁 Ver', 'mtAbrir(' + o.ID_ORDEN + ')', 'Ver la orden, el check list y el presupuesto') + mtBtn('btn-s', '🖨 PDF', 'mtImpOrden(' + o.ID_ORDEN + ')', 'PDF de la orden con el check list (imprimir o guardar)') +
-          (o.PRESUP ? mtBtn('btn-s', '🧾 Presupuesto', 'mtImpPresupDe(' + o.ID_ORDEN + ')', 'PDF del presupuesto') : '<span></span>') +
-          (o.PRESUP && !an && o.ESTADO !== 'FACTURADA' && o.PRESUP.ESTADO !== 'ANULADO' ? mtBtn('btn-p', '☑ Editar presupuesto', 'mtPresEditarDe(' + o.ID_ORDEN + ')', 'Modificar el presupuesto sobre el check list original (aunque esté aprobado), mientras no esté facturado') : '') +
-          mtBtn('btn-s', '📲 WhatsApp', 'mtWhats(' + o.ID_ORDEN + ')', 'Mandar un WhatsApp a quien pidió la orden') +
+          (o.PRESUP && !rolMec() ? mtBtn('btn-s', '🧾 Presupuesto', 'mtImpPresupDe(' + o.ID_ORDEN + ')', 'PDF del presupuesto') : '<span></span>') +
+          (o.PRESUP && !rolMec() && !an && o.ESTADO !== 'FACTURADA' && o.PRESUP.ESTADO !== 'ANULADO' ? mtBtn('btn-p', '☑ Editar presupuesto', 'mtPresEditarDe(' + o.ID_ORDEN + ')', 'Modificar el presupuesto sobre el check list original (aunque esté aprobado), mientras no esté facturado') : '') +
+          (rolMec() ? '' : mtBtn('btn-s', '📲 WhatsApp', 'mtWhats(' + o.ID_ORDEN + ')', 'Mandar un WhatsApp a quien pidió la orden')) +
           (an ? '' : mtBtn('btn-s', '✏ Modificar', 'mtOrdEditar(' + o.ID_ORDEN + ')', 'Cambiar quién la pidió, teléfono u observaciones') + (mtPuede('ANULAR') && o.ESTADO !== 'FACTURADA' ? mtBtn('btn-d', '✖ Anular', 'mtOrdAnular(' + o.ID_ORDEN + ')', 'Anular la orden') : '')) + '</div></td>' +
         '<td class="mono"><b>' + pcEsc(o.NRO) + '</b><div class="tdim" style="font-family:inherit">' + fmtD(o.FECHA) + '</div><div style="font-family:inherit;margin-top:3px">' + mtBadge(o.ESTADO) + '</div>' + (an && o.MOTIVO_ANULACION ? '<div class="pc-nota" style="font-family:inherit">' + pcEsc(o.MOTIVO_ANULACION.slice(0, 80)) + '</div>' : '') + '</td>' +
         '<td class="pc-wr"><b>' + pcEsc(o.CLIENTE || 'Interno') + '</b><div class="tdim">' + o.EQUIPOS.map(function(e) { return pcEsc((e.IDENT || e.DOMINIO || '—') + ' ' + e.EQUIPO); }).join('<br>') + '</div>' + (o.SOLICITANTE ? '<div class="pc-nota tdim">Pidió: ' + pcEsc(o.SOLICITANTE) + '</div>' : '') + '</td>' +
-        '<td>' + (o.PRESUP ? pcEsc(o.PRESUP.NRO) + '<br>' + mtBadge(o.PRESUP.ESTADO) + ' ' + mtPlata(o.PRESUP.TOTAL) : '<span class="tdim">—</span>') + '</td>' +
+        '<td>' + (o.PRESUP ? pcEsc(o.PRESUP.NRO) + '<br>' + mtBadge(o.PRESUP.ESTADO) + (rolMec() ? '' : ' ' + mtPlata(o.PRESUP.TOTAL)) : '<span class="tdim">—</span>') + '</td>' +
         '<td>' + r + '/' + t + (no ? ' · <b style="color:#dc2626">' + no + ' NO</b>' : '') + '</td>' +
         '<td>' + pcEsc(o.SUCURSAL) + '</td></tr>';
     }).join('') : '<tr><td colspan="6" class="tc tdim" style="padding:16px">No hay órdenes con esos filtros.</td></tr>') + '</tbody></table></div>' +
@@ -17810,16 +17817,19 @@ function mtPl(id) { return MT_.d.PLANTILLAS.filter(function(p) { return p.ID_PLA
 function mtOrdenVer() {
   var O = MT_.ord, o = mtOrdenRes(O.ORDEN.ID_ORDEN) || {}, P = O.PRESUP, an = O.ORDEN.ESTADO === 'ANULADA';
   var cerr = ['ANULADA', 'FACTURADA', 'TERMINADA'].indexOf(O.ORDEN.ESTADO) !== -1;
-  var h = '<div class="mb3 flex gap2" style="flex-wrap:wrap"><button class="btn btn-s" onclick="MT_.ord=null;mtPintar()">← Volver a la lista de órdenes</button><button class="btn btn-s" onclick="mtImpOrden(' + O.ORDEN.ID_ORDEN + ')">🖨 Orden con check list</button><button class="btn btn-s" onclick="mtImpResumenCli(' + O.ORDEN.ID_ORDEN + ')">🖨 Resumen para el cliente</button><button class="btn btn-s" onclick="mtWhatsResumen(' + O.ORDEN.ID_ORDEN + ')">📱 Resumen por WhatsApp</button>' + (P ? '<button class="btn btn-s" onclick="mtImpPresup()">🖨 Presupuesto</button>' : '') + '</div>' +
+  var h = '<div class="mb3 flex gap2" style="flex-wrap:wrap"><button class="btn btn-s" onclick="MT_.ord=null;mtPintar()">← Volver a la lista de órdenes</button><button class="btn btn-s" onclick="mtImpOrden(' + O.ORDEN.ID_ORDEN + ')">🖨 Orden con check list</button>' + (rolMec() ? '' : '<button class="btn btn-s" onclick="mtImpResumenCli(' + O.ORDEN.ID_ORDEN + ')">🖨 Resumen para el cliente</button><button class="btn btn-s" onclick="mtWhatsResumen(' + O.ORDEN.ID_ORDEN + ')">📱 Resumen por WhatsApp</button>') + (P && !rolMec() ? '<button class="btn btn-s" onclick="mtImpPresup()">🖨 Presupuesto</button>' : '') + '</div>' +
     '<div class="card mb3"><div class="card-hd"><span class="card-title">' + pcEsc(O.ORDEN.NRO) + ' · ' + pcEsc(o.CLIENTE || 'Interno') + '</span>' + mtBadge(O.ORDEN.ESTADO) + '</div><div class="card-body">' +
     '<div class="tdim mb2" style="font-size:13px">' + fmtD(o.FECHA) + ' · Sucursal <b>' + pcEsc(o.SUCURSAL) + '</b>' + (o.SOLICITANTE ? ' · Pidió: <b>' + pcEsc(o.SOLICITANTE) + '</b>' + (o.SOLICITANTE_TEL ? ' (' + pcEsc(o.SOLICITANTE_TEL) + ')' : '') : '') + (o.OBSERVACIONES ? '<br>' + pcEsc(o.OBSERVACIONES) : '') + '</div>' +
     '<label class="fl">Check list de cada equipo</label><div class="mt-eqs mb2">' + O.EQUIPOS.map(function(x) { var e = mtEq(x.ID_EQUIPO), pl = mtPl(x.ID_PLANTILLA), t = 0, r = Object.keys(x.RESP).length, no = 0;
       if (pl) pl.GRUPOS.forEach(function(g) { t += g.ITEMS.length; }); Object.keys(x.RESP).forEach(function(k) { if (pl && x.RESP[k].R === mtMalaResp(mtGrupoDeItem(pl, k))) no++; });
       if (!pl) return O.ORDEN.ESTADO === 'CHECK_LIST' ? '<div class="al" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%"><b>' + pcEsc(mtEqIdent(e)) + '</b> no tiene check list para su tipo. Elegí cuál usar: <select class="fs" id="mt-oepl-' + x.ID_OE + '" style="max-width:340px">' + mtPlTodas('') + '</select><button class="btn btn-p btn-sm" onclick="mtOePlantilla(' + x.ID_OE + ')">Usar este check list</button></div>' : '<span class="tdim">' + pcEsc(mtEqIdent(e)) + ': sin check list</span>';
-      return '<button class="btn ' + (r >= t && t ? 'btn-s' : 'btn-p') + '" onclick="mtAbrirCheck(' + x.ID_OE + ')">✔ ' + pcEsc(mtEqIdent(e)) + ' · ' + pcEsc(mtEqTipo(e).toUpperCase()) + ' · ' + r + '/' + t + (no ? ' · ' + no + ' a reparar' : '') + '</button>' + (mtEqCfg(e) ? '<button class="btn btn-s" onclick="mtRuedas(' + x.ID_OE + ')">🛞 Ruedas y alineación · ' + pcEsc(mtEqIdent(e)) + ' · ' + Object.keys(x.RUEDAS || {}).length + '/' + mtEqCfg(e).POS.length + '</button>' : '') + (['ANULADA', 'FACTURADA', 'TERMINADA'].indexOf(O.ORDEN.ESTADO) === -1 ? '<button class="btn btn-s" onclick="mtFotoLeer(' + x.ID_OE + ')">📷 Leer hoja con foto · ' + pcEsc(mtEqIdent(e)) + '</button>' : ''); }).join('') + '</div>' + (O.ORDEN.ESTADO === 'CHECK_LIST' ? '<button class="btn btn-s btn-sm" onclick="mtOeAgregar()">＋ Agregar otra unidad del cliente a esta orden</button>' : '') + '</div></div>';
+      return '<button class="btn ' + (r >= t && t ? 'btn-s' : 'btn-p') + '" onclick="mtAbrirCheck(' + x.ID_OE + ')">✔ ' + pcEsc(mtEqIdent(e)) + ' · ' + pcEsc(mtEqTipo(e).toUpperCase()) + ' · ' + r + '/' + t + (no ? ' · ' + no + ' a reparar' : '') + '</button>' + (mtEqCfg(e) ? '<button class="btn btn-s" onclick="mtRuedas(' + x.ID_OE + ')">🛞 Ruedas y alineación · ' + pcEsc(mtEqIdent(e)) + ' · ' + Object.keys(x.RUEDAS || {}).length + '/' + mtEqCfg(e).POS.length + '</button>' : '') + (['ANULADA', 'FACTURADA', 'TERMINADA'].indexOf(O.ORDEN.ESTADO) === -1 && !rolMec() ? '<button class="btn btn-s" onclick="mtFotoLeer(' + x.ID_OE + ')">📷 Leer hoja con foto · ' + pcEsc(mtEqIdent(e)) + '</button>' : ''); }).join('') + '</div>' + (O.ORDEN.ESTADO === 'CHECK_LIST' ? '<button class="btn btn-s btn-sm" onclick="mtOeAgregar()">＋ Agregar otra unidad del cliente a esta orden</button>' : '') + '</div></div>';
   // Fotos antes / después (20/11/2026)
   h += '<div class="card mb3" id="mt-fotos-card"><div class="card-hd"><span class="card-title">📷 Fotos · antes y después</span></div><div class="card-body" id="mt-fotos"><div class="tdim">Cargando fotos…</div></div></div>';
-  // Presupuesto
+  // Presupuesto (el mecánico solo ve en qué estado está: lo arma y lo aprueba administración)
+  if (rolMec()) h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Presupuesto' + (P ? ' ' + pcEsc(P.NRO) : '') + '</span>' + (P ? mtBadge(P.ESTADO) : '') + '</div><div class="card-body"><div class="tdim">' +
+    (an ? 'La orden está anulada.' : !P ? 'Lo arma administración con lo que marcaste en el check list. Cuando el cliente lo apruebe, acá abajo aparecen las tareas para hacer.' : P.ESTADO === 'APROBADO' ? 'Aprobado por el cliente: las tareas están abajo, en <b>Trabajo y control final</b>.' : 'Esperando que el cliente lo apruebe. Todavía no se trabaja.') + '</div></div></div>';
+  else {
   h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Presupuesto' + (P ? ' ' + pcEsc(P.NRO) : '') + '</span>' + (P ? mtBadge(P.ESTADO) : '') + '</div><div class="card-body" id="mt-pres">';
   if (MT_.til) { h += mtTilHtml(); setTimeout(function() { if (MT_.til) mtTilTot(); }, 0); }
   else if (MT_.lin) h += mtFaltaStockHtml(MT_.lin) + mtPresEditorHtml();
@@ -17836,8 +17846,9 @@ function mtOrdenVer() {
       (P.ESTADO === 'APROBADO' ? '<div class="al" style="flex:1">Aprobado. Abajo, en <b>Trabajo y control final</b>, se reparten las tareas a los mecánicos; con todas controladas se cierra la orden y se hace el remito.</div>' : '') + '</div>';
   }
   h += '</div></div>';
+  }
   // Adicionales (lo que apareció de más, que el cliente aprueba aparte) y factura desde los presupuestos aprobados (17/11/2026)
-  if (P && P.ESTADO === 'APROBADO' && typeof fprBloque === 'function') { var adh = fprBloque({ ID: O.ORDEN.ID_ORDEN, ESTADO: O.ORDEN.ESTADO, NRO: O.ORDEN.NRO, CLIENTE: o.CLIENTE || '', AMBITO: 'TALLER' }, O.PRESUPS || [], function() { var idO = O.ORDEN.ID_ORDEN; return mtRecargar().then(function() { return mtAbrir(idO); }); }, { soloAdic: true });
+  if (P && P.ESTADO === 'APROBADO' && typeof fprBloque === 'function' && !rolMec()) { var adh = fprBloque({ ID: O.ORDEN.ID_ORDEN, ESTADO: O.ORDEN.ESTADO, NRO: O.ORDEN.NRO, CLIENTE: o.CLIENTE || '', AMBITO: 'TALLER' }, O.PRESUPS || [], function() { var idO = O.ORDEN.ID_ORDEN; return mtRecargar().then(function() { return mtAbrir(idO); }); }, { soloAdic: true });
     if (adh) h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Adicionales y factura</span></div><div class="card-body">' + adh + '</div></div>'; }
   if (P && P.ESTADO === 'APROBADO' && O.TRAB) h += mtTrabHtml(O, an);
   $id('mt-body').innerHTML = h;
@@ -17928,7 +17939,8 @@ function mtTrabHtml(O, an) {
     h += '</div>';
   });
   if (ed) h += '<div class="flex gap2 mt2" style="flex-wrap:wrap;align-items:center"><select class="fs" id="mt-tr-eq" style="max-width:220px">' + O.EQUIPOS.map(function(x) { return '<option value="' + x.ID_OE + '">' + pcEsc(mtEqIdent(mtEq(x.ID_EQUIPO))) + '</option>'; }).join('') + '</select><button class="btn btn-s" onclick="mtTrabAgregar()">＋ Agregar una tarea que apareció</button></div>';
-  if (est === 'EN_TRABAJO' && !an) { var SX = T.SALIDA;   // salida al cliente desde la orden del taller (servicios punto 7)
+  if (est === 'EN_TRABAJO' && !an && rolMec()) h += '<div class="tdim mt3" style="font-size:13px">' + (nok === tr.length ? 'Todas las tareas tienen control OK: el encargado cierra la orden.' : 'Faltan ' + (tr.length - nok) + ' con control OK. El control final y el cierre los hace el encargado.') + '</div>';
+  if (est === 'EN_TRABAJO' && !an && !rolMec()) { var SX = T.SALIDA;   // salida al cliente desde la orden del taller (servicios punto 7)
     h += '<div class="mt-it" style="background:#f8fafc;font-size:13px;margin-top:10px"><div class="mt-n"><b>🚚 Salida al cliente</b> <span class="tdim">(si el mecánico va a la base del cliente con herramientas o repuestos)</span><div class="mt2">' +
       (!SX ? (mtPuede('AGREGAR') ? '<button class="btn btn-s" style="min-height:44px" onclick="mtSalida()">🚚 Registrar la salida</button>' : '<span class="tdim">Sin salida.</span>') :
         SX.ESTADO === 'EN_CURSO' ? '<b>' + pcEsc(SX.NRO) + '</b> está afuera · <button class="btn btn-p" style="min-height:44px" onclick="mtRegreso()">↩ Registrar el regreso</button>' :
@@ -17948,8 +17960,9 @@ function mtTrabFila(t, T, ed) {
   if (ed) {
     if (t.ESTADO === 'PENDIENTE' || t.ESTADO === 'RECHAZADO') b += '<button class="btn btn-p" style="min-height:44px" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'EMPEZAR\')"' + (t.ID_EMPLEADO ? '' : ' disabled title="Primero elegí quién la hace"') + '>▶ Empecé</button>';
     if (t.ESTADO === 'EN_CURSO') b += '<button class="btn btn-p" style="min-height:44px" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'TERMINAR\')">⏹ Terminé</button>';
-    if (t.ESTADO === 'TERMINADO') b += '<button class="btn btn-p" style="min-height:44px;background:#16a34a;border-color:#16a34a" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'OK\')">✔ Control OK</button><button class="btn btn-d" style="min-height:44px" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'RECHAZAR\')">✖ Rechazar</button>';
-    if (t.ESTADO === 'PENDIENTE' && t.INTENTOS <= 1 && !t.MINUTOS) b += '<button class="btn btn-s btn-xs" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'ANULAR\')" title="Sacar la tarea (no se hace)">Sacar</button>';
+    if (t.ESTADO === 'TERMINADO' && rolMec()) b += '<span class="tdim" style="font-size:13px">Falta el control del encargado</span>';
+    if (t.ESTADO === 'TERMINADO' && !rolMec()) b += '<button class="btn btn-p" style="min-height:44px;background:#16a34a;border-color:#16a34a" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'OK\')">✔ Control OK</button><button class="btn btn-d" style="min-height:44px" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'RECHAZAR\')">✖ Rechazar</button>';
+    if (t.ESTADO === 'PENDIENTE' && t.INTENTOS <= 1 && !t.MINUTOS && !rolMec()) b += '<button class="btn btn-s btn-xs" onclick="mtTrabAcc(' + t.ID_TRAB + ',\'ANULAR\')" title="Sacar la tarea (no se hace)">Sacar</button>';
   }
   var inf = [];
   if (t.ESTADO === 'EN_CURSO') inf.push('empezó ' + mtHora(t.INICIO));
@@ -23333,7 +23346,7 @@ function segEditarUsuario(id) {
 
 function segModalUsuario(u) {
   var titulo = u ? 'Editar usuario' : 'Nuevo usuario';
-  var roles = ['SUPER','ADMINISTRADOR','ENCARGADO_PLANTA','RECEPCION','OPERADOR','ENCARGADO_SUCURSAL','VENDEDOR','FACTURACION','COMPRAS','LINEA_SOLO_VER','CLIENTE_APP'];
+  var roles = ['SUPER','ADMINISTRADOR','ENCARGADO_PLANTA','RECEPCION','OPERADOR','ENCARGADO_SUCURSAL','VENDEDOR','FACTURACION','COMPRAS','LINEA_SOLO_VER','MECANICO','CLIENTE_APP'];
   var sucs = (window._segSucs || []).map(function(x) { return x.CODIGO; });
   var sucAct = u ? (u.SUCURSAL || 'PLANTA') : 'PLANTA';
   var sucOpts = ['TODAS'].concat(sucs).map(function(c) { var x = (window._segSucs || []).filter(function(y) { return y.CODIGO === c; })[0]; return '<option value="' + c + '"' + (c === sucAct ? ' selected' : '') + '>' + (x ? x.NOMBRE : 'TODAS (solo SUPER y ADMINISTRADOR)') + '</option>'; }).join('');
