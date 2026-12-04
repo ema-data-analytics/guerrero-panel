@@ -1736,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041515';
+var EMA_BUILD = '202612041526';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -18147,6 +18147,8 @@ function mtPresTildesEditar() {
   T.rows.forEach(function(r) { r.ON = 0; r.ANT = 0; });
   // trabajos escritos a mano: con la cantidad y el precio grabados; los agregados después de grabar salen tildados
   det.forEach(function(d) { if (!d.ID_EXTRA) return; var r = T.rows.filter(function(q) { return q.EXTRA && String(q.EXTRA) === String(d.ID_EXTRA); })[0]; if (!r) return; var pu = d.DESCUENTO_PCT >= 100 && !(d.PRECIO_UNIT > 0) ? 0 : d.PRECIO_UNIT; r.ON = 1; r.ANT = 1; r.CANT = d.CANTIDAD; r.PU = pu; r.PU_ANT = pu; r.SC = pu > 0 ? 0 : 1; d._ex = 1; });
+  // puntos del check list grabados sin servicio (escritos como en el check list): vuelven a su renglón con el precio grabado
+  det.forEach(function(d) { if (d.CLASE !== 'MANUAL' || d.ID_EXTRA || !d.ID_ITEM_CHK) return; var r = T.rows.filter(function(q) { return !q.EXTRA && !q.USADA && String(q.OE) === String(d.ID_OE) && String(q.ITEM) === String(d.ID_ITEM_CHK); })[0]; if (!r) return; var pu = d.DESCUENTO_PCT >= 100 && !(d.PRECIO_UNIT > 0) ? 0 : d.PRECIO_UNIT; r.USADA = 1; r.ON = 1; r.ANT = 1; r.SERV = ''; r.SERV_ANT = ''; r.CANT = d.CANTIDAD; r.PU = pu; r.PU_ANT = pu; r.SC = pu > 0 ? 0 : 1; d._ex = 1; });
   T.rows.forEach(function(r) { if (r.EXTRA && !r.ANT) r.ON = 1; });
   cab.forEach(function(d) {
     var k = -1;
@@ -18197,7 +18199,7 @@ function mtTilHtml() {
     rs.forEach(function(k) { var r = T.rows[k], pu = Number(r.PU) || 0;
       h += '<div class="mt-tg" id="mt-tr-' + k + '" style="' + (r.ON ? '' : 'opacity:.45') + '"><input type="checkbox" id="mt-tc-' + k + '"' + (r.ON ? ' checked' : '') + ' onchange="MT_.til.rows[' + k + '].ON=this.checked?1:0;mtTilTot()">' +
         '<div style="font-size:13px"><b>' + pcEsc(r.NOMBRE) + '</b> ' + (r.EXTRA ? '<span class="mt-bd mt-b-b">escrito a mano</span>' : r.HOJA ? '<span class="mt-bd mt-b-b">agregado</span>' : '<span class="mt-bd ' + (r.MAL ? 'mt-b-o' : 'mt-b-x') + '">' + pcEsc(r.R) + '</span>') + (r.OBS && !r.ALT ? '<div class="tdim" style="font-size:12px">' + pcEsc(r.OBS) + '</div>' : '') + (r.ELEGIR && !r.ALT && !T.editar ? '<div style="font-size:11.5px;color:#9a3412;font-weight:600">Varios servicios posibles para este punto: tildá solo el que se hizo</div>' : '') + (r.ALT ? '<div class="tdim" style="font-size:12px">otro servicio del mismo punto</div>' : '') + (T.editar ? (r.ANT ? '<div style="font-size:11.5px;color:#166534;font-weight:600">✔ estaba en el presupuesto: ' + String(r.CANT).replace('.', ',') + ' × ' + (r.PU_ANT > 0 ? mtPlata(r.PU_ANT) : 'sin cargo') + '</div>' : '<div style="font-size:11.5px;color:#9a3412;font-weight:600">✖ no estaba en el presupuesto</div>') : '') + '</div>' +
-        '<div class="c2">' + (r.EXTRA ? '<span class="tdim" style="font-size:12px">Trabajo escrito a mano: va así al presupuesto</span>' : uiBusca('mt-ts-' + k, { opciones: opS, sel: r.SERV ? [String(r.SERV)] : [], max: 0, ph: 'Elegí el servicio', onchange: 'mtTilServ' })) + '<div class="tdim" id="mt-trec-' + k + '" style="font-size:11px">' + mtTilRecTxt(r) + '</div></div>' +
+        '<div class="c2">' + (r.EXTRA ? '<span class="tdim" style="font-size:12px">Trabajo escrito a mano: va así al presupuesto</span>' : uiBusca('mt-ts-' + k, { opciones: opS, sel: r.SERV ? [String(r.SERV)] : [], max: 0, ph: 'Servicio (opcional: si no, va como dice el check list)', onchange: 'mtTilServ' })) + '<div class="tdim" id="mt-trec-' + k + '" style="font-size:11px">' + mtTilRecTxt(r) + '</div></div>' +
         '<div class="mt-tn"><label><span class="mt-tl">Cantidad</span><input class="fi tr" inputmode="decimal" value="' + r.CANT + '" oninput="mtTilPrecio(' + k + ',\'CANT\',this.value)"></label>' +
         '<label><span class="mt-tl">Precio sin IVA</span><input class="fi tr" id="mt-tp-' + k + '" inputmode="decimal" placeholder="poné el precio" value="' + (pu ? String(pu).replace('.', ',') : '') + '" oninput="mtTilPrecio(' + k + ',\'SIN\',this.value)"></label>' +
         '<label><span class="mt-tl">Precio con IVA</span><input class="fi tr" id="mt-tq-' + k + '" inputmode="decimal" value="' + (pu ? String(Math.round(pu * 121) / 100).replace('.', ',') : '') + '" oninput="mtTilPrecio(' + k + ',\'CON\',this.value)"></label></div>' +
@@ -18209,12 +18211,14 @@ function mtTilHtml() {
 }
 async function mtTilGuardar() {
   var T = MT_.til, sinS = [], sinP = [];
-  T.rows.forEach(function(r, k) { if (!r.ON) return; if (!r.SERV && !r.EXTRA) sinS.push(k); else if (!(Number(r.PU) > 0) && !r.SC) sinP.push(k); });
+  // 04/12/2026: un punto del check list sin servicio de la lista se graba igual, escrito como está en el check list; solo hace falta el precio
+  T.rows.forEach(function(r, k) { if (!r.ON) return; if (!(Number(r.PU) > 0) && !r.SC) sinP.push(k); });
   var marcar = function(ls) { ls.forEach(function(k) { var e = $id('mt-tr-' + k); if (e) e.style.background = '#fef2f2'; }); var e0 = $id('mt-tr-' + ls[0]); if (e0) e0.scrollIntoView({ block: 'center' }); };
   if (sinS.length) { toast(sinS.length + (sinS.length === 1 ? ' renglón tildado no tiene' : ' renglones tildados no tienen') + ' servicio: elegilo de la lista o destildalo', 'r2'); marcar(sinS); return; }
   if (sinP.length) { toast(sinP.length + (sinP.length === 1 ? ' renglón tildado no tiene' : ' renglones tildados no tienen') + ' precio: ponelo o destildalo', 'r2'); marcar(sinP); return; }
   var lin = [], n = 0;
   T.rows.forEach(function(r) { if (!r.ON) return; n++;
+    if (!r.EXTRA && !r.SERV) { lin.push({ CLASE: 'MANUAL', ID_OE: r.OE, ID_ITEM_CHK: r.ITEM || '', DESCRIPCION: (r.NOMBRE + (r.OBS ? ': ' + r.OBS : '') + ' — ' + mtTilEqTxt(r.OE)).substring(0, 300), CANTIDAD: Number(r.CANT) || 1, PRECIO_LISTA: Number(r.PU) || 0, PRECIO_UNIT: Number(r.PU) || 0, DESCUENTO_PCT: 0, SIN_CARGO: r.SC && !(Number(r.PU) > 0) ? 1 : 0, COSTO_UNIT: 0 }); return; }
     if (r.EXTRA) { lin.push({ CLASE: 'MANUAL', ID_OE: r.OE, ID_EXTRA: r.EXTRA, ID_ITEM_CHK: r.ITEM || '', DESCRIPCION: (r.NOMBRE + ' — ' + mtTilEqTxt(r.OE)).substring(0, 300), CANTIDAD: Number(r.CANT) || 1, PRECIO_LISTA: Number(r.PU) || 0, PRECIO_UNIT: Number(r.PU) || 0, DESCUENTO_PCT: 0, SIN_CARGO: r.SC && !(Number(r.PU) > 0) ? 1 : 0, COSTO_UNIT: 0 }); return; }
     var s = mtTilS(r.SERV), eqT = mtTilEqTxt(r.OE), donde = r.ITEM ? ' (' + r.NOMBRE + (r.OBS ? ': ' + r.OBS : '') + ')' : '', cant = Number(r.CANT) || 1;
     if (s.CODIGO === 'TLR-TERCERO' || r.TERC) { lin.push({ CLASE: 'TERCERO', ID_OE: r.OE, ID_SERVICIO: s.ID_SERVICIO, ID_ITEM_CHK: r.ITEM || '', DESCRIPCION: ('Trabajo de tercero — ' + eqT + donde).substring(0, 300), CANTIDAD: cant, PRECIO_LISTA: Number(r.PU), PRECIO_UNIT: Number(r.PU), COSTO_UNIT: 0, DESCUENTO_PCT: 0 }); return; }
@@ -18226,7 +18230,7 @@ async function mtTilGuardar() {
   if (!n) { toast('No hay nada tildado', 'r2'); return; }
   // El servicio elegido para un punto del check list queda guardado: la próxima vez sale solo
   var pares = [], sv0 = MT_.d.SUG_ITEM || {};
-  T.rows.forEach(function(r) { if (r.ON && r.ITEM && !r.EXTRA) { var l = sv0[String(r.ITEM)]; l = l ? (l.length === undefined ? [l] : l) : []; if (l.indexOf(Number(r.SERV)) === -1) pares.push({ ITEM: r.ITEM, SERV: r.SERV }); } });
+  T.rows.forEach(function(r) { if (r.ON && r.ITEM && !r.EXTRA && r.SERV) { var l = sv0[String(r.ITEM)]; l = l ? (l.length === undefined ? [l] : l) : []; if (l.indexOf(Number(r.SERV)) === -1) pares.push({ ITEM: r.ITEM, SERV: r.SERV }); } });
   if (pares.length) gsRun('gsMT_SugAgregar', { PARES: pares }).then(function(x) { if (x && x.ok) pares.forEach(function(p) { var l = sv0[String(p.ITEM)]; l = l ? (l.length === undefined ? [l] : l) : []; l.push(Number(p.SERV)); sv0[String(p.ITEM)] = l; }); }).catch(function() {});
   if (T.agregar) { MT_.lin = (MT_.lin || []).concat(lin); MT_.til = null; mtOrdenVer(); toast(n + (n === 1 ? ' renglón agregado' : ' renglones agregados'), 'g'); return; }
   var b = $id('mt-til-ok'); if (b) b.disabled = true;
