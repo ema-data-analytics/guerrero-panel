@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612042135';
+var EMA_BUILD = '202612042150';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -22004,7 +22004,7 @@ function setRangoRG(r) {
 // ══════════════════════════════════════════════════════════════════════
 var EGR_ = { d: null, tab: 'gastos', q: '' };
 function egEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function egPct(a, t) { return t > 0 ? Math.round(a / t * 1000) / 10 : 0; }
+function egPct(a, t) { if (!(t > 0)) return 0; var p = a / t * 100; return Math.abs(p) < 1 ? Math.round(p * 100) / 100 : Math.round(p * 10) / 10; }
 function egVar(a, b) {
   if (!(b > 0)) return a > 0 ? '<span class="tdim" style="font-size:11px">sin datos antes</span>' : '—';
   var v = Math.round((a / b - 1) * 1000) / 10;
@@ -22092,7 +22092,7 @@ function egFiltro(items, campos) {
   var q = String(EGR_.q || '').toLowerCase().trim(); if (!q) return items;
   return items.filter(function(x) { return campos.map(function(c) { return x[c]; }).join(' ').toLowerCase().indexOf(q) !== -1; });
 }
-function egSuma(l, c) { return l.reduce(function(s, x) { return s + (Number(x[c]) || 0); }, 0); }
+function egSuma(l, c) { return Math.round(l.reduce(function(s, x) { return s + (Number(x[c]) || 0); }, 0) * 100) / 100; }
 function egSec(t) { return '<div class="sec-div" style="margin-top:14px">' + t + '</div>'; }
 // Cada solapa: resúmenes y detalle (lo usan la pantalla, el Excel y la impresión)
 function egSecciones(tab) {
