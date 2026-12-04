@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612041515';
+var APP_VER = '202612041710';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -830,6 +830,67 @@ document.addEventListener('visibilitychange', function() { if (!document.hidden)
 (function() {
   var s = null; try { s = JSON.parse(lsGet(CL_KEY) || 'null'); } catch (e) { s = null; }
   if (s && s.token) { CL.ses = s; arrancar(); } else pintarLogin('');
+})();
+</script>
+<script>
+// ── Importes con puntos de miles (04/12/2026) ──
+// Todo campo de número se ve como en el banco: 1.060.000,50. Se puede escribir con o sin puntos; la coma (o un punto al final) es el decimal.
+// El código del sistema sigue leyendo el número limpio (1060000.5): cada campo devuelve en .value el número sin formato.
+(function emaNumFmt_() {
+  var D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  if (!D || !D.get || !D.set) return;
+  var SEL = 'input[type=number],input[inputmode=decimal]';
+  function maxDec(e) { var s = e.getAttribute('step'); if (s === 'any') return 4; if (!s) return 2; var p = String(s).split('.'); return p.length > 1 ? p[1].length : 0; }
+  function grupo(d) { d = d.replace(/^0+(?=\d)/, ''); var o = ''; while (d.length > 3) { o = '.' + d.slice(-3) + o; d = d.slice(0, -3); } return d + o; }
+  // Lo que escribe la persona → { neg, ent, dec, coma } (coma = hay separador decimal)
+  function leerTipeo(s, md) {
+    s = String(s == null ? '' : s).replace(/\s/g, '');
+    var neg = s.charAt(0) === '-'; s = s.replace(/[^\d.,]/g, '');
+    var ent = s, dec = '', coma = false, i;
+    if (md > 0) {
+      if (s.indexOf(',') !== -1) { i = s.lastIndexOf(','); ent = s.slice(0, i); dec = s.slice(i + 1); coma = true; }
+      else if (s.indexOf('.') !== -1) { i = s.lastIndexOf('.'); var t = s.slice(i + 1).replace(/\D/g, ''); if (t.length < 3) { ent = s.slice(0, i); dec = t; coma = true; } }
+      dec = dec.replace(/\D/g, '');
+      if (coma && dec.length > md) { ent = ent + dec; dec = ''; coma = false; } // «2,350» con 2 decimales: era 2.350
+    }
+    return { neg: neg, ent: ent.replace(/\D/g, ''), dec: dec, coma: coma };
+  }
+  function mostrar(p) { if (!p.ent && !p.coma && !p.dec) return p.neg ? '-' : ''; return (p.neg ? '-' : '') + grupo(p.ent || '0') + (p.coma ? ',' + p.dec : ''); }
+  function crudo(p) { if (!p.ent && !p.dec) return ''; return (p.neg ? '-' : '') + (p.ent.replace(/^0+(?=\d)/, '') || '0') + (p.dec ? '.' + p.dec : ''); }
+  // Valor puesto por el sistema (número JS: 1060000.5) o, si no es número JS, como si se hubiera escrito
+  function desdeCodigo(v, md) {
+    var s = String(v == null ? '' : v).trim(); if (s === '') return { neg: false, ent: '', dec: '', coma: false };
+    if (/^-?\d+(\.\d+)?$/.test(s)) { var neg = s.charAt(0) === '-', q = s.replace('-', '').split('.'); return { neg: neg, ent: q[0], dec: q[1] || '', coma: !!q[1] }; }
+    if (/^-?\d*\.?\d+e[-+]?\d+$/i.test(s) && isFinite(+s)) return desdeCodigo((+s).toFixed(Math.max(md, 2)).replace(/\.?0+$/, ''), md);
+    return null;
+  }
+  function esNum(t) { return /^-?[\d.]*(,\d*)?$/.test(t); }
+  function convertir(e) {
+    if (e._emaNum || e.hasAttribute('data-nofmt')) return; e._emaNum = true;
+    var md = maxDec(e), v0 = D.get.call(e);
+    if (e.type === 'number') { try { e.type = 'text'; } catch (x) { return; } if (!e.getAttribute('inputmode')) e.setAttribute('inputmode', md > 0 ? 'decimal' : 'numeric'); }
+    e.setAttribute('autocomplete', 'off');
+    Object.defineProperty(e, 'value', { configurable: true,
+      get: function() { var t = D.get.call(this); if (!esNum(t)) return t; return crudo(leerTipeo(t, 4)); },
+      set: function(v) { var p = desdeCodigo(v, maxDec(this)); D.set.call(this, p ? mostrar(p) : String(v == null ? '' : v)); } });
+    var p0 = desdeCodigo(v0, md) || (esNum(v0) ? leerTipeo(v0, md) : null); if (p0) D.set.call(e, mostrar(p0));
+  }
+  function cuantos(s) { return s.replace(/[^\d,]/g, '').length; }
+  function alTipear(ev) {
+    var e = ev.target; if (!e || !e._emaNum || e.readOnly) return;
+    var t = D.get.call(e); if (!esNum(t.replace(/[^\d.,-]/g, '')) && /[^\d.,\s-]/.test(t)) return;
+    var c = e.selectionStart == null ? t.length : e.selectionStart, atras = cuantos(t.slice(c));
+    var n = mostrar(leerTipeo(t, maxDec(e))); if (n === t) return;
+    D.set.call(e, n);
+    var k = n.length, f = 0; while (k > 0 && f < atras) { k--; if (/[\d,]/.test(n.charAt(k))) f++; }
+    try { e.setSelectionRange(k, k); } catch (x) {}
+  }
+  function barrer(r) { if (!r || r.nodeType !== 1) return; if (r.matches && r.matches(SEL)) convertir(r); if (r.querySelectorAll) { var l = r.querySelectorAll(SEL); for (var i = 0; i < l.length; i++) convertir(l[i]); } }
+  document.addEventListener('input', alTipear, true);
+  document.addEventListener('focusin', function(ev) { if (ev.target && ev.target.matches && ev.target.matches(SEL)) convertir(ev.target); }, true);
+  var arr = function() { barrer(document.body); new MutationObserver(function(ms) { for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) barrer(ms[i].addedNodes[j]); }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) arr(); else document.addEventListener('DOMContentLoaded', arr);
+  window.emaNumFmt_ = { leerTipeo: leerTipeo, mostrar: mostrar, crudo: crudo, desdeCodigo: desdeCodigo };
 })();
 </script>
 </body></html>
