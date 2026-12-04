@@ -1736,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041651';
+var EMA_BUILD = '202612041656';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6229,11 +6229,11 @@ async function dcAbrir(idPre) {
   var d = DC_.d, fins = d.FINANCIERAS.filter(function(f) { return f.ACTIVO; });
   closeModal();
   showModal('<div class="mh"><span class="mt">🧾 Descontar cheques en financiera</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
-    '<div class="al al-g mb3" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px"><b>Importe que se recibió de la financiera *</b><input id="dc-rimp" class="fi tr" type="number" min="0" step="0.01" style="max-width:200px;font-size:16px;font-weight:700" placeholder="Lo que pagó" oninput="dcRecalc()"><span class="tdim">Con este importe el sistema calcula cuánto se tomó la financiera y el porcentaje. La tasa, los gastos y el clearing son opcionales.</span></div>' +
+    '<div class="al al-g mb3" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px"><b>Importe que se recibió de la financiera *</b><input id="dc-rimp" class="fi tr" type="number" min="0" step="0.01" style="max-width:200px;font-size:16px;font-weight:700" placeholder="Lo que pagó" oninput="dcRecalc()"><span class="tdim">Con este importe el sistema calcula la tasa mensual, el interés de cada cheque y cuánto se tomó la financiera. Si hay % de gastos o días de clearing, cargalos y se tienen en cuenta.</span></div>' +
     '<div class="g4 mb3" style="gap:10px">' +
     '<div class="fg"><label class="fl">Financiera *</label><div style="display:flex;gap:6px"><select id="dc-fin" class="fs" onchange="dcFinCambia()"><option value="">— Elegí —</option>' + fins.map(function(f) { return '<option value="' + f.ID_FINANCIERA + '">' + dcEsc(f.NOMBRE) + '</option>'; }).join('') + '</select><button class="btn btn-s btn-sm" title="Nueva financiera" onclick="dcFinEditar(\'\', true)">＋</button></div></div>' +
     '<div class="fg"><label class="fl">Fecha de la liquidación *</label><input id="dc-fecha" class="fi" type="date" value="' + chHoyISO() + '" onchange="dcRecalc()"></div>' +
-    '<div class="fg"><label class="fl">Tasa mensual % <span class="tdim">(opcional)</span></label><input id="dc-tasa" class="fi" type="number" min="0" step="0.01" oninput="dcRecalc()"></div>' +
+    '<div class="fg"><label class="fl">Tasa mensual % <span class="tdim">(se calcula con el importe)</span></label><input id="dc-tasa" class="fi" type="number" min="0" step="0.01" oninput="dcRecalc()"></div>' +
     '<div class="fg"><label class="fl">Gastos % · Días de clearing <span class="tdim">(opcionales)</span></label><div style="display:flex;gap:6px"><input id="dc-gp" class="fi" type="number" min="0" step="0.01" placeholder="% gastos" oninput="dcRecalc()"><input id="dc-dc" class="fi" type="number" min="0" step="1" placeholder="días" oninput="dcRecalc()"></div></div>' +
     '</div>' +
     '<div class="al al-b mb3" style="font-size:12px">Por cheque: <b>días</b> = días hasta el cobro + días de clearing · <b>interés</b> = nominal × tasa × días ÷ 30 · <b>gastos</b> = nominal × % gastos. Si la financiera liquidó distinto, corregí los días, el interés o los gastos de ese cheque.</div>' +
@@ -6265,16 +6265,25 @@ function dcOv(id, k, v) { DC_.ov[id] = DC_.ov[id] || {}; if (v === '') delete DC
 function dcDist() {
   var rec = dcN($v('dc-rimp')); if (!(rec > 0)) return null;
   var ids = Object.keys(DC_.sel).filter(function(k) { return DC_.sel[k] && dcChq(k); }); if (!ids.length) return null;
-  var nom = 0; ids.forEach(function(k) { nom += dcChq(k).IMPORTE; }); nom = dcR2(nom);
-  var tot = dcR2(nom - rec - dcR2(dcN($v('dc-desc')) || 0)), out = { _TOT: tot, _OK: tot >= 0 && tot < nom }, acum = 0;
-  ids.forEach(function(k, i) { var v = i === ids.length - 1 ? dcR2(tot - acum) : dcR2(tot * dcChq(k).IMPORTE / nom); acum = dcR2(acum + v); out[k] = v; });
+  var fecha = dcFechaMs($v('dc-fecha')), gp = dcN($v('dc-gp')) || 0, dc = Math.round(dcN($v('dc-dc')) || 0);
+  var nom = 0, gas = 0, w = {}, sw = 0, dias = {};
+  ids.forEach(function(k) { var c = dcChq(k), ov = DC_.ov[k] || {}; nom += c.IMPORTE;
+    var dv = c.FECHA_ACREDITACION && fecha ? Math.max(0, Math.round((dcDia(c.FECHA_ACREDITACION) - dcDia(fecha)) / 86400000)) : 0;
+    dias[k] = ov.DIAS !== undefined ? Math.round(dcN(ov.DIAS)) : dv + dc; w[k] = c.IMPORTE * dias[k]; sw += w[k]; });
+  nom = dcR2(nom);
+  var tot = dcR2(nom - rec - dcR2(dcN($v('dc-desc')) || 0)), out = { _TOT: tot, _OK: tot >= 0 && tot < nom, _G: {}, _D: dias };
+  ids.forEach(function(k) { out._G[k] = dcR2(dcChq(k).IMPORTE * gp / 100); gas += out._G[k]; }); gas = dcR2(gas);
+  var ti = dcR2(tot - gas); if (ti < 0) out._OK = false;
+  // el interés se reparte por valor × días (así sale una tasa pareja); si todos están vencidos, por valor
+  var acum = 0; ids.forEach(function(k, i) { var base = sw > 0 ? w[k] / sw : dcChq(k).IMPORTE / nom; var v = i === ids.length - 1 ? dcR2(ti - acum) : dcR2(ti * base); acum = dcR2(acum + v); out[k] = v; });
+  out._TASA = sw > 0 ? Math.round(ti / sw * 30 * 10000) / 100 : 0;
   return out;
 }
 // Mismo cálculo que el servidor
 function dcCalcCheque(c) {
   var fecha = dcFechaMs($v('dc-fecha')), tasa = dcN($v('dc-tasa')) || 0, gp = dcN($v('dc-gp')) || 0, dc = Math.round(dcN($v('dc-dc')) || 0), ov = DC_.ov[String(c.ID_CHEQUE)] || {};
   var dv = c.FECHA_ACREDITACION && fecha ? Math.max(0, Math.round((dcDia(c.FECHA_ACREDITACION) - dcDia(fecha)) / 86400000)) : 0, dias = ov.DIAS !== undefined ? Math.round(dcN(ov.DIAS)) : dv + dc;
-  if (DC_.dist && DC_.dist[String(c.ID_CHEQUE)] !== undefined) { var it = DC_.dist[String(c.ID_CHEQUE)]; return { DIAS: dias, INTERES: it, GASTOS: 0, NETO: dcR2(c.IMPORTE - it) }; }
+  if (DC_.dist && DC_.dist[String(c.ID_CHEQUE)] !== undefined) { var k0 = String(c.ID_CHEQUE), it = DC_.dist[k0], ga = DC_.dist._G[k0] || 0; return { DIAS: DC_.dist._D[k0], INTERES: it, GASTOS: ga, NETO: dcR2(c.IMPORTE - it - ga) }; }
   var interes = ov.INTERES !== undefined ? dcR2(dcN(ov.INTERES)) : dcR2(c.IMPORTE * tasa / 100 * dias / 30), gastos = ov.GASTOS !== undefined ? dcR2(dcN(ov.GASTOS)) : dcR2(c.IMPORTE * gp / 100);
   return { DIAS: dias, INTERES: interes, GASTOS: gastos, NETO: dcR2(c.IMPORTE - interes - gastos) };
 }
@@ -6288,6 +6297,8 @@ function dcTot() {
 function dcRecalc() {
   if (!DC_.d) return;
   DC_.dist = dcDist();
+  // con el importe recibido, la tasa mensual se calcula y se escribe sola
+  var tz = $id('dc-tasa'); if (tz) { if (DC_.dist && DC_.dist._OK) { tz.value = DC_.dist._TASA; tz.readOnly = true; tz.style.background = '#f0fdf4'; } else if (tz.readOnly) { tz.readOnly = false; tz.style.background = ''; if (!dcN($v('dc-rimp'))) tz.value = ''; } }
   DC_.d.CARTERA.forEach(function(c) {
     var id = String(c.ID_CHEQUE), on = !!DC_.sel[id], k = dcCalcCheque(c), ov = DC_.ov[id] || {};
     var r = $id('dc-r-' + id); if (!r) return;
@@ -6338,7 +6349,7 @@ async function dcGrabar() {
     var idFoto = '';
     if (DC_.foto) { var up = await asImg('vt_as_img_put', { tok: SES.token, tipo: 'LIQ_CHEQUE', ref: 'descuento', data: DC_.foto }); if (!up || !up.ok) throw new Error((up && up.error) || 'No se pudo subir la foto'); idFoto = String(up.id); }
     var d = { ID_FINANCIERA: $v('dc-fin'), FECHA: $v('dc-fecha'), TASA: $v('dc-tasa') || '0', GASTOS_PCT: $v('dc-gp') || '0', DIAS_CLEARING: $v('dc-dc') || '0', DESC_RECHAZOS: $v('dc-desc') || 0, RECIBIO: $v('dc-rec'), OBS: $v('dc-obs'), ID_FOTO: idFoto,
-      CHEQUES: ids.map(function(id) { var o = DC_.ov[id] || {}, x = { ID_CHEQUE: id }; ['DIAS', 'INTERES', 'GASTOS'].forEach(function(k) { if (o[k] !== undefined) x[k] = o[k]; }); if (DC_.dist && DC_.dist[id] !== undefined) { x.INTERES = DC_.dist[id]; x.GASTOS = 0; } return x; }),
+      CHEQUES: ids.map(function(id) { var o = DC_.ov[id] || {}, x = { ID_CHEQUE: id }; ['DIAS', 'INTERES', 'GASTOS'].forEach(function(k) { if (o[k] !== undefined) x[k] = o[k]; }); if (DC_.dist && DC_.dist[id] !== undefined) { x.INTERES = DC_.dist[id]; x.GASTOS = DC_.dist._G[id] || 0; x.DIAS = DC_.dist._D[id]; } return x; }),
       COBROS: DC_.cob.map(function(c) { return { FORMA: c.FORMA, ID_CAJA: c.ID_CAJA, IMPORTE: c.IMPORTE }; }) };
     var r = await gsRun('gsDC_Grabar', d);
     if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo grabar');
