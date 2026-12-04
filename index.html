@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "egr041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "egr041220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612042120';
+var EMA_BUILD = '202612042135';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -22084,7 +22084,7 @@ function egPintar() {
 function egTab(t) { EGR_.tab = t; egPintar(); var c = $id('eg-det'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function egTabla(cols, filas, pie) {
   return '<div class="tw"><table><thead><tr>' + cols.map(function(c) { return '<th' + (c.n ? ' class="tr"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    (filas.length ? filas.map(function(f) { return '<tr>' + cols.map(function(c, i) { var v = f[i]; return '<td' + (c.n ? ' class="mono tr"' : '') + ' style="font-size:12px">' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.n ? fmtN(v) : egEsc(v)))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + cols.length + '" class="tc tdim" style="padding:14px">Sin movimientos en el período.</td></tr>') +
+    (filas.length ? filas.map(function(f) { return '<tr>' + cols.map(function(c, i) { var v = f[i]; return '<td' + (c.n ? ' class="mono tr"' : '') + ' style="font-size:12px">' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.i ? egEsc(v) : (c.n ? fmtN(v) : egEsc(v))))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + cols.length + '" class="tc tdim" style="padding:14px">Sin movimientos en el período.</td></tr>') +
     (pie ? '<tr style="background:var(--bg2,#f3f4f6);font-weight:700">' + pie.map(function(p, i) { return '<td' + (cols[i] && cols[i].n ? ' class="mono tr"' : '') + '>' + (p === '' ? '' : (cols[i] && cols[i].m ? fmt(p) : egEsc(p))) + '</td>'; }).join('') + '</tr>' : '') +
     '</tbody></table></div>';
 }
@@ -22100,13 +22100,13 @@ function egSecciones(tab) {
   if (tab === 'gastos') {
     var g = R.GASTOS, it = egFiltro(g.ITEMS, ['TIPO', 'SUBTIPO', 'DESC', 'PROV', 'CPB', 'CAJA', 'IMPUTA']), filasT = [];
     g.POR_TIPO.forEach(function(t) { filasT.push([t.CLAVE, '', t.N, t.TOTAL, egPct(t.TOTAL, g.FACTURADO)]); t.SUB.forEach(function(s) { if (t.SUB.length > 1 || s.CLAVE !== '(general)') filasT.push(['', s.CLAVE, s.N, s.TOTAL, egPct(s.TOTAL, g.FACTURADO)]); }); });
-    S.push({ t: 'Gastos por tipo y subtipo', cols: [{ t: 'Tipo' }, { t: 'Subtipo' }, { t: 'Cant.', n: 1 }, { t: 'Importe', n: 1, m: 1 }, { t: '%', n: 1 }], filas: filasT, pie: ['TOTAL', '', g.N, g.FACTURADO, ''] });
+    S.push({ t: 'Gastos por tipo y subtipo', cols: [{ t: 'Tipo' }, { t: 'Subtipo' }, { t: 'Cant.', n: 1, i: 1 }, { t: 'Importe', n: 1, m: 1 }, { t: '%', n: 1 }], filas: filasT, pie: ['TOTAL', '', g.N, g.FACTURADO, ''] });
     S.push({ t: 'Detalle de gastos', cols: [{ t: 'Fecha', d: 1 }, { t: 'Tipo' }, { t: 'Subtipo' }, { t: 'Descripción' }, { t: 'Proveedor' }, { t: 'Comprobante' }, { t: 'Imputado a' }, { t: 'Caja' }, { t: 'Importe', n: 1, m: 1 }],
       filas: it.map(function(x) { return [x.FECHA, x.TIPO, x.SUBTIPO, x.DESC, x.PROV, x.CPB, x.IMPUTA, x.CAJA, x.IMPORTE]; }), pie: ['', '', '', '', '', '', '', 'TOTAL', egSuma(it, 'IMPORTE')] });
   } else if (tab === 'combustible') {
     var k = R.COMBUSTIBLE, ik = egFiltro(k.ITEMS, ['VEH', 'CHOFER', 'TIPO', 'LUGAR', 'CPB', 'CAJA']);
-    S.push({ t: 'Por vehículo', cols: [{ t: 'Vehículo' }, { t: 'Cargas', n: 1 }, { t: 'Litros', n: 1 }, { t: '$ por litro', n: 1, m: 1 }, { t: 'Total', n: 1, m: 1 }, { t: '%', n: 1 }], filas: k.POR_VEH.map(function(x) { return [x.CLAVE, x.N, x.LITROS, x.PXL, x.TOTAL, egPct(x.TOTAL, k.FACTURADO)]; }), pie: ['TOTAL', k.N, k.LITROS, k.PXL, k.FACTURADO, ''] });
-    S.push({ t: 'Por chofer', cols: [{ t: 'Chofer' }, { t: 'Cargas', n: 1 }, { t: 'Litros', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: k.POR_CHOFER.map(function(x) { return [x.CLAVE, x.N, x.LITROS, x.TOTAL]; }) });
+    S.push({ t: 'Por vehículo', cols: [{ t: 'Vehículo' }, { t: 'Cargas', n: 1, i: 1 }, { t: 'Litros', n: 1 }, { t: '$ por litro', n: 1, m: 1 }, { t: 'Total', n: 1, m: 1 }, { t: '%', n: 1 }], filas: k.POR_VEH.map(function(x) { return [x.CLAVE, x.N, x.LITROS, x.PXL, x.TOTAL, egPct(x.TOTAL, k.FACTURADO)]; }), pie: ['TOTAL', k.N, k.LITROS, k.PXL, k.FACTURADO, ''] });
+    S.push({ t: 'Por chofer', cols: [{ t: 'Chofer' }, { t: 'Cargas', n: 1, i: 1 }, { t: 'Litros', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: k.POR_CHOFER.map(function(x) { return [x.CLAVE, x.N, x.LITROS, x.TOTAL]; }) });
     S.push({ t: 'Por tipo de combustible', cols: [{ t: 'Combustible' }, { t: 'Litros', n: 1 }, { t: '$ por litro', n: 1, m: 1 }, { t: 'Total', n: 1, m: 1 }], filas: k.POR_TIPO.map(function(x) { return [x.CLAVE, x.LITROS, x.PXL, x.TOTAL]; }) });
     S.push({ t: 'Detalle de cargas', cols: [{ t: 'Fecha', d: 1 }, { t: 'Vehículo' }, { t: 'Chofer' }, { t: 'Combustible' }, { t: 'Litros', n: 1 }, { t: '$ por litro', n: 1, m: 1 }, { t: 'Km', n: 1 }, { t: 'Lugar' }, { t: 'Comprobante' }, { t: 'Caja' }, { t: 'Total', n: 1, m: 1 }],
       filas: ik.map(function(x) { return [x.FECHA, x.VEH, x.CHOFER, x.TIPO, x.LITROS, x.PXL, x.KM, x.LUGAR, x.CPB, x.CAJA, x.TOTAL]; }), pie: ['', '', '', 'TOTAL', egSuma(ik, 'LITROS'), '', '', '', '', '', egSuma(ik, 'TOTAL')] });
@@ -22125,19 +22125,19 @@ function egSecciones(tab) {
     var c = R.COMPRAS, ic = egFiltro(c.ITEMS, ['NRO', 'PROV', 'TIPO']);
     S.push({ t: 'Totales de compras', cols: [{ t: 'Concepto' }, { t: 'Importe', n: 1, m: 1 }], filas: [['Neto', c.NETO], ['IVA', c.IVA], ['Total facturado', c.FACTURADO], ['Pagado en el período (órdenes de pago + contado)', c.PAGADO]] });
     S.push({ t: 'Por rubro', cols: [{ t: 'Rubro' }, { t: 'Total', n: 1, m: 1 }, { t: '%', n: 1 }], filas: c.POR_RUBRO.filter(function(x) { return Math.abs(x.TOTAL) > 0.005; }).map(function(x) { return [x.CLAVE, x.TOTAL, egPct(x.TOTAL, c.FACTURADO)]; }) });
-    S.push({ t: 'Por proveedor', cols: [{ t: 'Proveedor' }, { t: 'Comprobantes', n: 1 }, { t: 'Total', n: 1, m: 1 }, { t: 'Falta pagar', n: 1, m: 1 }], filas: c.POR_PROV.map(function(x) { return [x.CLAVE, x.N, x.TOTAL, x.DEBE || 0]; }), pie: ['TOTAL', c.N, c.FACTURADO, egSuma(c.POR_PROV, 'DEBE')] });
+    S.push({ t: 'Por proveedor', cols: [{ t: 'Proveedor' }, { t: 'Comprobantes', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }, { t: 'Falta pagar', n: 1, m: 1 }], filas: c.POR_PROV.map(function(x) { return [x.CLAVE, x.N, x.TOTAL, x.DEBE || 0]; }), pie: ['TOTAL', c.N, c.FACTURADO, egSuma(c.POR_PROV, 'DEBE')] });
     S.push({ t: 'Facturas y notas de crédito', cols: [{ t: 'Fecha', d: 1 }, { t: 'Comprobante' }, { t: 'Número' }, { t: 'Proveedor' }, { t: 'Neto', n: 1, m: 1 }, { t: 'IVA', n: 1, m: 1 }, { t: 'Total', n: 1, m: 1 }, { t: 'Falta pagar', n: 1, m: 1 }],
       filas: ic.map(function(x) { return [x.FECHA, x.TIPO, x.NRO, x.PROV, x.NETO, x.IVA, x.TOTAL, x.DEBE]; }), pie: ['', '', '', 'TOTAL', egSuma(ic, 'NETO'), egSuma(ic, 'IVA'), egSuma(ic, 'TOTAL'), egSuma(ic, 'DEBE')] });
   } else if (tab === 'pagos') {
     var p = R.PAGOS, ip = egFiltro(p.ITEMS, ['NRO', 'PROV', 'FORMAS', 'OBS']);
-    S.push({ t: 'Cómo se pagó', cols: [{ t: 'Forma de pago' }, { t: 'Cant.', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: p.POR_FORMA.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }), pie: ['Pagado del período (sin sistema anterior ni saldo a favor)', '', p.TOTAL] });
-    S.push({ t: 'Por proveedor', cols: [{ t: 'Proveedor' }, { t: 'Órdenes', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: p.POR_PROV.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }) });
+    S.push({ t: 'Cómo se pagó', cols: [{ t: 'Forma de pago' }, { t: 'Cant.', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: p.POR_FORMA.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }), pie: ['Pagado del período (sin sistema anterior ni saldo a favor)', '', p.TOTAL] });
+    S.push({ t: 'Por proveedor', cols: [{ t: 'Proveedor' }, { t: 'Órdenes', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: p.POR_PROV.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }) });
     S.push({ t: 'Órdenes de pago', cols: [{ t: 'Fecha', d: 1 }, { t: 'N°' }, { t: 'Proveedor' }, { t: 'Formas de pago' }, { t: 'A cuenta', n: 1, m: 1 }, { t: 'Observación' }, { t: 'Total', n: 1, m: 1 }],
       filas: ip.map(function(x) { return [x.FECHA, x.NRO, x.PROV, x.FORMAS, x.A_CUENTA || 0, x.OBS, x.TOTAL]; }), pie: ['', '', '', '', '', 'TOTAL', egSuma(ip, 'TOTAL')] });
   } else if (tab === 'caja') {
     var m = R.CAJA;
-    S.push({ t: 'Salidas de caja y banco por origen', cols: [{ t: 'Origen' }, { t: 'Movimientos', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_ORIGEN.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }), pie: ['TOTAL', '', m.TOTAL] });
-    S.push({ t: 'Por caja o cuenta', cols: [{ t: 'Caja / banco' }, { t: 'Movimientos', n: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_CAJA.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }) });
+    S.push({ t: 'Salidas de caja y banco por origen', cols: [{ t: 'Origen' }, { t: 'Movimientos', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_ORIGEN.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }), pie: ['TOTAL', '', m.TOTAL] });
+    S.push({ t: 'Por caja o cuenta', cols: [{ t: 'Caja / banco' }, { t: 'Movimientos', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_CAJA.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }) });
   }
   return S;
 }
@@ -22178,7 +22178,7 @@ function egImprimir() {
   var tablaP = function(s) {
     if (s.html) return '<h2>' + egEsc(s.t) + '</h2><p>El detalle por persona lo ve solo quien tiene acceso a Sueldos.</p>';
     return '<h2>' + egEsc(s.t) + '</h2><table class="det"><thead><tr>' + s.cols.map(function(c) { return '<th' + (c.n ? ' style="text-align:right"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      (s.filas.length ? s.filas.map(function(f) { return '<tr>' + f.map(function(v, i) { var c = s.cols[i]; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.n ? fmtN(v) : egEsc(v)))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + s.cols.length + '">Sin movimientos en el período.</td></tr>') +
+      (s.filas.length ? s.filas.map(function(f) { return '<tr>' + f.map(function(v, i) { var c = s.cols[i]; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.i ? egEsc(v) : (c.n ? fmtN(v) : egEsc(v))))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + s.cols.length + '">Sin movimientos en el período.</td></tr>') +
       (s.pie ? '<tr style="font-weight:700;background:#f3f3f3">' + s.pie.map(function(p, i) { var c = s.cols[i] || {}; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (p === '' ? '' : (c.m ? fmt(p) : egEsc(p))) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
   };
   var cuerpo = '<div class="enc"><div><h1>Egresos</h1><div class="emp">VULCAN TREAD NEUMÁTICOS S.R.L.</div></div><div style="text-align:right"><b>' + fmtD(d.DESDE) + ' al ' + fmtD(d.HASTA) + '</b><div class="emp">' + (d.SUC ? 'Sucursal ' + egEsc(d.SUC) : 'Todas las sucursales') + ' · impreso ' + fmtD(new Date()) + '</div></div></div>' +
