@@ -1736,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041531';
+var EMA_BUILD = '202612041618';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6693,7 +6693,7 @@ function ccMovHtml(key) {
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="flt-hasta-' + key + '" type="date" class="fi" style="width:150px" value="' + S.hasta + '" onchange="ccSet(\'' + key + '\',\'hasta\',this.value)"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">N° de comprobante</div><input id="cc-comp-' + key + '" class="fi" style="width:170px" placeholder="Ej.: 00003-00000045" value="' + ccEsc(S.comp) + '" oninput="ccSet(\'' + key + '\',\'comp\',this.value)"></div>' +
     '<div><button class="btn btn-s" onclick="ccLimpiar(\'' + key + '\')"><i class="fas fa-eraser"></i> Limpiar</button></div>' +
-    '<div style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-p" onclick="ccImprimir(\'' + key + '\')" title="Imprime o guarda en PDF TODOS los movimientos del filtro (no solo la página que se ve)"><i class="fas fa-print"></i> Imprimir / PDF</button>' +
+    '<div style="margin-left:auto;display:flex;gap:6px">' + (key === 'ctc' ? '<button class="btn btn-g" onclick="ctcLoQueDebe()" title="Una hoja con solo las facturas que debe el cliente elegido, su saldo y la antigüedad (para mandar o imprimir)"><i class="fas fa-file-invoice-dollar"></i> Lo que debe (PDF)</button>' : '') + '<button class="btn btn-p" onclick="ccImprimir(\'' + key + '\')" title="Imprime o guarda en PDF TODOS los movimientos del filtro (no solo la página que se ve)"><i class="fas fa-print"></i> ' + (key === 'ctc' ? 'Detalle completo (PDF)' : 'Imprimir / PDF') + '</button>' +
     '<button class="btn btn-s" onclick="ccExcel(\'' + key + '\')" title="Descarga a Excel todos los movimientos del filtro"><i class="fas fa-file-excel"></i> Excel</button></div>' +
     '</div><div id="cc-fic-' + key + '"></div>' +
     '<div class="fbar" id="cc-nav1-' + key + '" style="padding:6px 12px"></div>' +
@@ -6965,6 +6965,31 @@ function ctcEstadoCuenta(idCli) {
     '<tr class="tot"><td colspan="3"><b>Totales del período</b></td><td class="n"><b>' + fmt(debe) + '</b></td><td class="n"><b>' + fmt(haber) + '</b></td><td class="n"><b>' + fmt(s) + '</b></td></tr></tbody></table>' +
     '<div style="margin-top:10px;font-size:13px;font-weight:800">' + (s > 0.005 ? 'Saldo a cobrar: ' + fmt(s) : (s < -0.005 ? 'Saldo a favor del cliente: ' + fmt(-s) : 'Cuenta saldada')) + '</div>';
   pcImprimir('Estado de cuenta ' + nom, h, false, 0, true);
+}
+// 04/12/2026 (Anibal): estado de cuenta corto, como la ficha del sistema viejo con «solo pendientes de cobro»:
+// solo las facturas con saldo, saldo de cada una, saldo acumulado de la cuenta y días de antigüedad; abajo el saldo y la antigüedad promedio (ponderada por saldo).
+// El saldo de cada factura es el del sistema (lo que cada recibo pagó de esa factura), no una cuenta aproximada.
+async function ctcLoQueDebe(idCli) {
+  var C = CC_CFG.ctc, S = CC_.ctc; if (!S) return;
+  idCli = idCli || S.ent; if (!idCli) { toast('Elegí el cliente arriba y después tocá «Lo que debe»', 'r2'); return; }
+  var r; try { r = await gsRun('gsVTA_Datos'); } catch (e) { toast(e.message, 'r2'); return; }
+  if (!r || !r.VENTAS) { toast((r && r.error) || 'No se pudieron leer las facturas', 'r2'); return; }
+  var e = S.em[String(idCli)] || {}, nom = C.nom(e) || ('Cliente ' + idCli), hoy = Date.now();
+  var p = r.VENTAS.filter(function(v) { return String(v.CLIENTE) === String(idCli) && cobPend(v); }).sort(function(a, b) { return (a.FECHA - b.FECHA) || ((+a.ID_VENTA || 0) - (+b.ID_VENTA || 0)); });
+  var fav = Math.round((r.COBROS || []).filter(function(c) { return String(c.ID_CLIENTE) === String(idCli) && c.ESTADO !== 'ANULADO'; })
+    .reduce(function(t, c) { return t + (c.TOTAL - (c.DET || []).reduce(function(x, d) { return x + (+d.IMPORTE || 0); }, 0)); }, 0) * 100) / 100;
+  var acum = 0, pond = 0, filas = '';
+  p.forEach(function(v) { acum = Math.round((acum + v.SALDO) * 100) / 100; var dias = Math.max(0, Math.floor((hoy - v.FECHA) / 86400000)); pond += dias * v.SALDO;
+    filas += '<tr><td>' + ccEsc(VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP) + '</td><td>' + ccEsc(v.NRO_COMP) + '</td><td>' + fmtD(v.FECHA) + '</td><td class="n">' + fmt(v.TOTAL) + '</td><td class="n">' + fmt(Math.round((v.TOTAL - v.SALDO) * 100) / 100) + '</td><td class="n"><b>' + fmt(v.SALDO) + '</b></td><td class="n">' + fmt(acum) + '</td><td class="n">' + dias + '</td></tr>'; });
+  var prom = acum > 0 ? Math.round(pond / acum) : 0, neto = Math.round((acum - fav) * 100) / 100;
+  var h = pcEncImp('ESTADO DE CUENTA', nom, 'Lo que debe al ' + fmtD(hoy)) +
+    '<div class="dat"><div><b>Cliente</b>' + ccEsc(nom) + '</div><div><b>CUIT</b>' + ccEsc(C.cuit(e) || '—') + '</div><div><b>Facturas pendientes</b>' + p.length + '</div><div><b>Antigüedad promedio</b>' + prom + ' días</div></div>' +
+    '<table><thead><tr><th>Comprobante</th><th>Número</th><th>Fecha</th><th class="n">Importe</th><th class="n">Pagado</th><th class="n">Saldo factura</th><th class="n">Saldo cuenta</th><th class="n">Días</th></tr></thead><tbody>' +
+    (filas || '<tr><td colspan="8">No tiene facturas pendientes.</td></tr>') +
+    '<tr class="tot"><td colspan="5"><b>Total que debe</b></td><td class="n"><b>' + fmt(acum) + '</b></td><td colspan="2"></td></tr></tbody></table>' +
+    (fav > 0.005 ? '<div style="margin-top:8px;font-size:12px">Pagos a cuenta sin aplicar a facturas: <b>' + fmt(fav) + '</b></div>' : '') +
+    '<div style="margin-top:10px;font-size:15px;font-weight:800">' + (neto > 0.005 ? 'Saldo a pagar: ' + fmt(neto) : (neto < -0.005 ? 'Saldo a favor del cliente: ' + fmt(-neto) : 'No debe nada')) + '</div>';
+  pcImprimir('Lo que debe ' + nom, h, false, 0, true);
 }
 async function renderCtaCteClientes() { await ccCargar('ctc'); }
 async function renderCtaCteProveedores() { await ccCargar('ctp'); }
