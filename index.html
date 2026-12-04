@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "adel041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cob041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1736,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041336';
+var EMA_BUILD = '202612041414';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -3977,7 +3977,7 @@ async function sbMigrar() {
 var _VTA = null, ventaItems = [], _vtaFormas = [];
 var VB_ = { f: { desde: '', hasta: '', cli: '', tipo: '', estado: '' }, bor: null, editBd: '' };
 var VTA_TIPO_TXT = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', PRESUPUESTO: 'Presupuesto', NC_A: 'NC A', NC_B: 'NC B', NC_INTERNA: 'NC interna', ND_A: 'ND A', ND_B: 'ND B', FACTURA_A51: 'Factura A (op. sujeta a retención)', NC_A53: 'NC A (op. sujeta a retención)', FCE_A: 'Factura de Crédito Electrónica A' };
-var COB_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta', CHEQUE_TERCERO: 'Cheque', RETENCION: 'Retención', SISTEMA_VIEJO: 'Sistema viejo' };
+var COB_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta', CHEQUE_TERCERO: 'Cheque', RETENCION: 'Retención', SISTEMA_VIEJO: 'Sistema viejo', REDONDEO: 'Redondeo' };
 function vEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function vNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
 function vR2(n) { return Math.round(n * 100) / 100; }
@@ -6494,21 +6494,57 @@ function cobrRefreshHist() {
     return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:11px">' + vEsc(c.NRO_COBRO) + '</td><td style="font-size:12px">' + vEsc(cl ? cl.NOMBRE : c.ID_CLIENTE) + '</td>' +
       '<td style="font-size:11px">' + c.DET.map(function(d) { return vEsc(d.NRO_COMP); }).join(', ') + '</td><td style="font-size:11px">' + c.FORMAS.map(function(f) { return COB_FORMA_TXT[f.FORMA] || f.FORMA; }).join(' + ') + '</td>' +
       '<td class="mono tr tgreen" style="font-weight:700">' + fmt(c.TOTAL) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADO' : 'OK') + '</span></td>' +
-      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button>' + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" title="Imprimir recibo" onclick="ccReciboImp(\'' + c.ID_COBRO + '\')"><i class="fas fa-print"></i></button>' + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
   }).join('');
+}
+// Saldo a favor del cliente: lo cobrado que todavía no está imputado a facturas (04/12/2026)
+function cobFavor(idCli) {
+  return Math.round((_COB.COBROS || []).filter(function(c) { return String(c.ID_CLIENTE) === String(idCli) && c.ESTADO !== 'ANULADO'; })
+    .reduce(function(s, c) { return s + (c.TOTAL - (c.DET || []).reduce(function(t, d) { return t + (+d.IMPORTE || 0); }, 0)); }, 0) * 100) / 100;
+}
+function cobrAplicarSaldo(idCli) {
+  var fav = cobFavor(idCli), cl = cobCli(idCli) || {};
+  var p = (_COB.VENTAS || []).filter(function(v) { return String(v.CLIENTE) === String(idCli) && cobPend(v); }).sort(function(a, b) { return a.FECHA - b.FECHA; });
+  var resta = fav;
+  showModal('<div class="mh"><span class="mt">Aplicar saldo a favor</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    '<div class="al al-g mb3">' + vEsc(cl.NOMBRE || '') + ' tiene <b>' + fmt(fav) + '</b> a favor. Tildá las facturas que cancela: la cuenta corriente no se mueve (esa plata ya está acreditada), baja lo que debe cada factura.</div>' +
+    '<div style="border:1.5px solid var(--border);border-radius:8px;max-height:260px;overflow-y:auto;padding:6px">' + p.map(function(v) {
+      var sug = Math.max(0, Math.min(v.SALDO, Math.round(resta * 100) / 100)); resta = Math.round((resta - sug) * 100) / 100;
+      return '<div style="display:flex;align-items:center;gap:10px;padding:6px;border-bottom:1px solid var(--border)"><input type="checkbox" class="cas-chk" data-id="' + v.ID_VENTA + '" data-saldo="' + v.SALDO + '"' + (sug > 0 ? ' checked' : '') + ' onchange="var i=document.querySelector(\'.cas-imp[data-id=&quot;' + v.ID_VENTA + '&quot;]\');i.disabled=!this.checked;if(!this.checked)i.value=\'\';cobrAsTot(' + fav + ')">' +
+        '<span style="flex:1;font-size:12px"><b>' + (VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP) + ' ' + vEsc(v.NRO_COMP) + '</b> <span class="tdim">' + fmtD(v.FECHA) + ' · debe ' + fmt(v.SALDO) + '</span></span>' +
+        '<input type="number" step="0.01" min="0" class="fi cas-imp" data-id="' + v.ID_VENTA + '" style="width:140px;text-align:right" value="' + (sug > 0 ? sug : '') + '"' + (sug > 0 ? '' : ' disabled') + ' oninput="cobrAsTot(' + fav + ')"></div>';
+    }).join('') + '</div><div id="cas-tot" class="mt3" style="background:var(--bg2,#f3f4f6);padding:12px;border-radius:8px"></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-g" id="cas-ok" onclick="cobrAplicarSaldoOk(\'' + idCli + '\',' + fav + ')"><i class="fas fa-check"></i> Aplicar</button></div>', 'md-lg');
+  cobrAsTot(fav);
+}
+function cobrAsLeer() { var r = []; document.querySelectorAll('.cas-chk:checked').forEach(function(ch) { var i = document.querySelector('.cas-imp[data-id="' + ch.dataset.id + '"]'); var n = vR2(vNum(i && i.value)); if (n > 0) r.push({ ID_VENTA: ch.dataset.id, IMPORTE: n, SALDO: +ch.dataset.saldo }); }); return r; }
+function cobrAsTot(fav) { var b = $id('cas-tot'); if (!b) return; var ap = cobrAsLeer(), t = vR2(ap.reduce(function(s, a) { return s + a.IMPORTE; }, 0));
+  b.innerHTML = '<div class="flex jb"><span>Se aplica</span><b class="mono">' + fmt(t) + '</b></div><div class="flex jb"><span>Sigue a favor</span><b class="mono">' + fmt(vR2(fav - t)) + '</b></div>' +
+    (t > fav + 0.005 ? '<div style="color:var(--danger);font-weight:700">Es más de lo que tiene a favor</div>' : '') + (ap.some(function(a) { return a.IMPORTE > a.SALDO + 0.005; }) ? '<div style="color:var(--danger);font-size:12px">Hay importes mayores a lo que debe la factura.</div>' : ''); }
+async function cobrAplicarSaldoOk(idCli, fav) {
+  var ap = cobrAsLeer(); if (!ap.length) { toast('Tildá al menos una factura', 'r2'); return; }
+  var b = $id('cas-ok'); if (b) { b.disabled = true; b.innerHTML = 'Aplicando…'; }
+  try {
+    var r = await gsRun('gsCOB_AplicarSaldo', { ID_CLIENTE: idCli, APLICA: ap.map(function(a) { return { ID_VENTA: a.ID_VENTA, IMPORTE: a.IMPORTE }; }) });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo aplicar', 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Aplicar'; } return; }
+    toast('Se aplicaron ' + fmt(r.APLICADO) + ' del saldo a favor (' + r.RECIBOS.join(', ') + ') · sigue a favor ' + fmt(r.QUEDA), 'g');
+    if (typeof _mcDel === 'function') ['ventas_enc', 'cobros_enc', 'cta_cte_clientes'].forEach(function(s) { _mcDel(s); });
+    closeModal(); renderCobranzas();
+  } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Aplicar'; } }
 }
 function cobrNuevo() { cobrAbrirModal(null, null); }
 function cobrNuevoDesde(idVenta, idCli) { cobrAbrirModal(idVenta, idCli); }
 function cobrFormaVacia() { return { FORMA: 'EFECTIVO', IMPORTE: '', ID_CAJA: '', DETALLE: '', NRO_CHEQUE: '', BANCO: '', EMISOR: '', CUIT_EMISOR: '', FECHA_COBRO: '', TIPO_CHEQUE: 'IMPRESO' }; }
 function cobrAbrirModal(idVenta, idCli) {
   _cobFormas = [cobrFormaVacia()];
+  // 04/12/2026: todos los clientes activos (un cliente que no debe puede pagar a cuenta); primero los que deben
   var deudores = {}; (_COB.VENTAS || []).forEach(function(v) { if (cobPend(v)) deudores[v.CLIENTE] = 1; });
-  var cl = (_COB.CLIENTES || []).filter(function(c) { return deudores[c.ID_CLIENTE]; });
+  var cl = (_COB.CLIENTES || []).slice().sort(function(a, b) { return (deudores[b.ID_CLIENTE] ? 1 : 0) - (deudores[a.ID_CLIENTE] ? 1 : 0) || String(a.NOMBRE).localeCompare(String(b.NOMBRE)); });
   showModal('<div class="mh"><span class="mt">Nuevo cobro</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
     '<div class="fr mb3"><div class="fg"><label class="fl">Fecha *</label><input id="cobr-fecha" class="fi" type="date" value="' + fechaISO(new Date()) + '"/></div>' +
     '<div class="fg"><label class="fl">Cliente *</label><select id="cobr-cli" class="fs" onchange="cobrCargarPendientes()"><option value="">— Elegir —</option>' +
     cl.map(function(c) { return '<option value="' + c.ID_CLIENTE + '"' + (String(c.ID_CLIENTE) === String(idCli) ? ' selected' : '') + '>' + vEsc(c.NOMBRE) + '</option>'; }).join('') + '</select></div></div>' +
-    '<div class="sec-div">COMPROBANTES QUE SE COBRAN</div><div id="cobr-pend-list" class="mb3" style="border:1.5px solid var(--border);border-radius:8px;max-height:220px;overflow-y:auto;padding:6px"></div>' +
+    '<div id="cobr-favor"></div><div class="sec-div">COMPROBANTES QUE SE COBRAN</div><div id="cobr-pend-list" class="mb3" style="border:1.5px solid var(--border);border-radius:8px;max-height:220px;overflow-y:auto;padding:6px"></div>' +
     '<div class="sec-div">CÓMO PAGA</div><div id="cobr-formas"></div><button class="btn btn-s btn-sm mb3" onclick="cobrFormaAgregar()"><i class="fas fa-plus"></i> Agregar otra forma</button>' +
     '<div class="fg mb3"><label class="fl">Observación</label><input id="cobr-obs" class="fi" placeholder="Opcional"/></div><div id="cobr-totales" style="background:var(--bg2,#f3f4f6);padding:12px;border-radius:8px"></div></div>' +
     '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-g btn-xl" id="cobr-btn-ok" onclick="cobrGuardar()"><i class="fas fa-check"></i> Confirmar cobro</button></div>', 'md-lg');
@@ -6516,9 +6552,12 @@ function cobrAbrirModal(idVenta, idCli) {
 }
 function cobrCargarPendientes(idVenta) {
   var id = $v('cobr-cli'), cont = $id('cobr-pend-list'); if (!cont) return;
-  if (!id) { cont.innerHTML = '<div class="tdim tc" style="padding:12px">Elegí el cliente</div>'; cobrTotales(); return; }
+  var fv = $id('cobr-favor');
+  if (!id) { if (fv) fv.innerHTML = ''; cont.innerHTML = '<div class="tdim tc" style="padding:12px">Elegí el cliente</div>'; cobrTotales(); return; }
   var p = (_COB.VENTAS || []).filter(function(v) { return String(v.CLIENTE) === String(id) && cobPend(v); }).sort(function(a, b) { return a.FECHA - b.FECHA; });
-  cont.innerHTML = !p.length ? '<div class="tdim tc" style="padding:12px">Este cliente no debe nada.</div>' : p.map(function(v) {
+  var fav = cobFavor(id);
+  if (fv) fv.innerHTML = fav > 0.005 ? '<div class="al al-g mb3" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Este cliente tiene <b>' + fmt(fav) + '</b> a favor (pagos a cuenta sin aplicar).</span>' + (p.length ? '<button class="btn btn-sm btn-g" onclick="cobrAplicarSaldo(\'' + id + '\')"><i class="fas fa-link"></i> Aplicar a facturas</button>' : '') + '</div>' : '';
+  cont.innerHTML = !p.length ? '<div class="tdim tc" style="padding:12px">Este cliente no debe nada. Lo que cobres queda a favor del cliente (pago a cuenta).</div>' : p.map(function(v) {
     var m = idVenta && String(v.ID_VENTA) === String(idVenta);
     return '<div style="display:flex;align-items:center;gap:10px;padding:6px;border-bottom:1px solid var(--border)"><input type="checkbox" class="cobr-chk" data-id="' + v.ID_VENTA + '" data-saldo="' + v.SALDO + '"' + (m ? ' checked' : '') + ' onchange="cobrChk(this)" style="width:18px;height:18px">' +
       '<span style="flex:1;font-size:12px"><b>' + (VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP) + ' ' + vEsc(v.NRO_COMP) + '</b> <span class="tdim">' + fmtD(v.FECHA) + ' · debe ' + fmt(v.SALDO) + '</span></span>' +
@@ -6536,20 +6575,25 @@ function cobrTotales() {
   var box = $id('cobr-totales'); if (!box) return;
   cobLeerFormas(_cobFormas, 'cf');
   var ap = cobrAplica(), ta = vR2(ap.reduce(function(s, a) { return s + a.IMPORTE; }, 0)), tf = vR2(_cobFormas.reduce(function(s, f) { return s + vNum(f.IMPORTE); }, 0)), d = vR2(tf - ta);
+  // 04/12/2026: centavos (hasta $1) = redondeo; si paga de más, el resto queda a favor del cliente
   box.innerHTML = '<div class="flex jb"><span>Se cobra de comprobantes</span><b class="mono">' + fmt(ta) + '</b></div><div class="flex jb"><span>Formas de cobro</span><b class="mono">' + fmt(tf) + '</b></div>' +
-    (Math.abs(d) > 0.01 ? '<div class="flex jb" style="color:var(--danger)"><span>Diferencia</span><b class="mono">' + fmt(d) + '</b></div>' : (ta > 0 ? '<div style="color:var(--success);font-weight:700">✓ Cuadra</div>' : '')) +
+    (d > 0.005 && tf > 0 ? '<div class="flex jb" style="color:var(--success);font-weight:700"><span>Queda a favor del cliente (a cuenta)</span><b class="mono">' + fmt(d) + '</b></div>' :
+     d < -1.005 ? '<div class="flex jb" style="color:var(--danger);font-weight:700"><span>Faltan</span><b class="mono">' + fmt(-d) + '</b></div>' :
+     d < -0.005 ? '<div class="flex jb" style="color:var(--warn)"><span>Redondeo (se graba igual)</span><b class="mono">' + fmt(-d) + '</b></div>' :
+     (ta > 0 ? '<div style="color:var(--success);font-weight:700">✓ Cuadra</div>' : '')) +
     (ap.some(function(a) { return a.IMPORTE > a.SALDO + 0.005; }) ? '<div style="color:var(--danger);font-size:12px">Hay importes mayores a lo que debe el comprobante.</div>' : '');
 }
 async function cobrGuardar() {
   var ap = cobrAplica();
   if (!$v('cobr-cli')) { toast('Elegí el cliente', 'r2'); return; }
-  if (!ap.length) { toast('Tildá al menos un comprobante', 'r2'); return; }
   cobLeerFormas(_cobFormas, 'cf');
+  var tfG = vR2(_cobFormas.reduce(function(s, f) { return s + vNum(f.IMPORTE); }, 0));
+  if (!ap.length && !(tfG > 0)) { toast('Tildá al menos un comprobante o cargá lo que paga a cuenta', 'r2'); return; }
   var b = $id('cobr-btn-ok'); if (b) { b.disabled = true; b.innerHTML = 'Grabando…'; }
   try {
     var r = await gsRun('gsCOB_Grabar', { FECHA: $v('cobr-fecha'), ID_CLIENTE: $v('cobr-cli'), OBS: $v('cobr-obs'), APLICA: ap.map(function(a) { return { ID_VENTA: a.ID_VENTA, IMPORTE: a.IMPORTE }; }), FORMAS: cobFormasEnviar(_cobFormas) });
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo grabar', 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Confirmar cobro'; } return; }
-    toast('Cobro ' + r.NRO_COBRO + ' — ' + fmt(r.TOTAL) + ' ✓', 'g');
+    toast('Cobro ' + r.NRO_COBRO + ' — ' + fmt(r.TOTAL) + ' ✓' + (r.A_CUENTA > 0 ? ' · ' + fmt(r.A_CUENTA) + ' quedan a favor del cliente' : '') + (r.REDONDEO > 0 ? ' · redondeo ' + fmt(r.REDONDEO) : ''), 'g');
     if (typeof _mcDel === 'function') ['ventas_enc', 'cobros_enc', 'cta_cte_clientes', 'movimientos_caja', 'cheques'].forEach(function(s) { _mcDel(s); });
     closeModal(); renderCobranzas();
   } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Confirmar cobro'; } }
@@ -6878,6 +6922,7 @@ function ccReciboImp(id) {
     '<h2>Forma de pago</h2><table><thead><tr><th>Forma</th><th>Detalle</th><th class="n">Importe</th></tr></thead><tbody>' +
     (c.FORMAS || []).map(function(f) { return '<tr><td>' + ccEsc(COB_FORMA_TXT[f.FORMA] || f.FORMA) + '</td><td>' + ccEsc([f.ID_CAJA ? caja(f.ID_CAJA) : '', f.DETALLE || ''].filter(function(x) { return x; }).join(' · ')) + '</td><td class="n">' + fmt(f.IMPORTE) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="2"><b>TOTAL COBRADO</b></td><td class="n"><b>' + fmt(c.TOTAL) + '</b></td></tr></tbody></table>' +
+    (function() { var ap = (c.DET || []).reduce(function(s, d) { return s + (+d.IMPORTE || 0); }, 0), fa = Math.round((c.TOTAL - ap) * 100) / 100; return fa > 0.005 ? '<div class="nota"><b>A cuenta / saldo a favor del cliente: ' + fmt(fa) + '</b> (se aplica a facturas futuras)</div>' : ''; })() +
     (c.OBSERVACION ? '<div class="nota">Observaciones: ' + ccEsc(c.OBSERVACION) + '</div>' : '') +
     '<div class="firmas"><div>Recibí conforme · Vulcan Tread</div><div>Entregó · ' + ccEsc(nom) + '</div></div>';
   pcImprimir('Recibo ' + c.NRO_COBRO, h, false);
