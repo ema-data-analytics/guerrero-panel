@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "op041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "fav041220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041919';
+var EMA_BUILD = '202612042100';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -7268,7 +7268,7 @@ function opProvNom(id) {
   var p = (_OP && _OP.PROVEEDORES || []).filter(function(x) { return String(x.ID_PROVEEDOR) === String(id); })[0];
   return p ? p.PROVEEDOR : String(id || '');
 }
-var OP_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', CHEQUE_TERCERO: 'Cheque de tercero', CHEQUE_PROPIO: 'Cheque propio', SISTEMA_ANTERIOR: 'Pago del sistema anterior' };
+var OP_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', CHEQUE_TERCERO: 'Cheque de tercero', CHEQUE_PROPIO: 'Cheque propio', SISTEMA_ANTERIOR: 'Pago del sistema anterior', SALDO_A_FAVOR: 'Saldo a favor del proveedor' };
 
 async function renderOrdenesPago() {
   var el = $id('page-ordenes-pago');
@@ -7281,6 +7281,7 @@ async function renderOrdenesPago() {
   var deuda = pend.reduce(function(s, c) { return s + c.SALDO; }, 0);
   var pagado = activas.reduce(function(s, o) { return s + o.TOTAL_OP; }, 0);
   var provsDeuda = {}; pend.forEach(function(c) { provsDeuda[c.ID_PROVEEDOR] = 1; });
+  var favMap = _OP.FAVOR || {}, favTot = Object.keys(favMap).reduce(function(s, k) { return s + favMap[k]; }, 0);
 
   el.innerHTML =
     '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-file-invoice-dollar" style="color:var(--accent)"></i> Órdenes de Pago</div>' +
@@ -7292,6 +7293,9 @@ async function renderOrdenesPago() {
     '<div class="stat" style="border-top:3px solid var(--success)"><div class="stat-label">Total pagado</div><div class="stat-val sv-green">' + fmt(pagado) + '</div><div class="stat-sub">' + activas.length + (activas.length === 1 ? ' orden' : ' órdenes') + ' de pago</div></div>' +
     '<div class="stat" style="border-top:3px solid var(--warn)"><div class="stat-label">Proveedores con deuda</div><div class="stat-val sv-warn">' + Object.keys(provsDeuda).length + '</div><div class="stat-sub">a pagar</div></div>' +
     '</div>' +
+    (Object.keys(favMap).length ? '<div class="card mb4"><div class="card-hd"><span class="card-title">Saldo a favor con proveedores</span><span class="badge b-green">' + fmt(favTot) + '</span></div><div class="tw"><table><thead><tr><th>Proveedor</th><th class="tr">A favor de Vulcan</th></tr></thead><tbody>' +
+      Object.keys(favMap).sort(function(a, b) { return favMap[b] - favMap[a]; }).map(function(k) { return '<tr><td style="font-size:12px">' + opEsc(opProvNom(k)) + '</td><td class="mono tr tgreen" style="font-weight:700">' + fmt(favMap[k]) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="tdim" style="font-size:11px;padding:6px 12px">Se usa como forma de pago «Saldo a favor del proveedor» en la próxima orden de pago.</div></div>' : '') +
     '<div class="card mb4"><div class="card-hd"><span class="card-title">Facturas por pagar</span><span class="badge b-warn">' + pend.length + '</span></div>' +
     '<div class="tw"><table><thead><tr><th>Fecha</th><th>N° factura</th><th>Proveedor</th><th class="tr">Total</th><th class="tr">Debe</th><th>Estado</th><th></th></tr></thead><tbody>' +
     (pend.length === 0 ? '<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay facturas por pagar.</td></tr>' :
@@ -7323,7 +7327,7 @@ function opRefreshHist() {
     var an = o.ESTADO === 'ANULADO';
     return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(o.FECHA) + '</td><td class="mono" style="font-size:11px">' + opEsc(o.NRO_OP) + '</td>' +
       '<td style="font-size:12px">' + opEsc(opProvNom(o.ID_PROVEEDOR)) + '</td>' +
-      '<td style="font-size:11px">' + o.DET.map(function(d) { return opEsc(d.NRO_COMP); }).join(', ') + '</td>' +
+      '<td style="font-size:11px">' + o.DET.map(function(d) { return opEsc(d.NRO_COMP); }).join(', ') + (o.A_CUENTA > 0 ? (o.DET.length ? ' + ' : '') + 'a cuenta ' + fmt(o.A_CUENTA) : '') + '</td>' +
       '<td style="font-size:11px">' + o.FORMAS.map(function(f) { return OP_FORMA_TXT[f.FORMA] || f.FORMA; }).join(' + ') + '</td>' +
       '<td class="mono tr" style="font-weight:700">' + fmt(o.TOTAL_OP) + '</td>' +
       '<td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADA' : 'PAGADA') + '</span></td>' +
@@ -7349,6 +7353,8 @@ function opAbrirModal(idCompra, idProv) {
     '<div class="fg"><label class="fl">Proveedor *</label><select id="op-prov" class="fs" onchange="opCargarPendientes()"><option value="">— Elegir —</option>' + provOpts + '</select></div></div>' +
     '<div class="sec-div">FACTURAS QUE SE PAGAN</div>' +
     '<div id="op-pend-list" class="mb3" style="border:1.5px solid var(--border);border-radius:8px;max-height:220px;overflow-y:auto;padding:6px"><div class="tdim tc" style="padding:12px">Elegí el proveedor</div></div>' +
+    '<div class="fr mb3"><div class="fg"><label class="fl">Pago a cuenta (queda como saldo a favor)</label><input id="op-acuenta" class="fi" type="number" step="0.01" min="0" style="text-align:right" placeholder="0" oninput="opTotales()"/></div>' +
+    '<div class="fg"><label class="fl">Saldo a favor del proveedor</label><div id="op-favor" class="mono" style="padding:9px 0;font-weight:700">—</div></div></div>' +
     '<div class="sec-div">CÓMO SE PAGA</div><div id="op-formas" class="mb2"></div>' +
     '<button class="btn btn-s btn-sm mb3" onclick="opFormaAgregar()"><i class="fas fa-plus"></i> Agregar otra forma de pago</button>' +
     '<div class="fg mb3"><label class="fl">Observación</label><input id="op-obs" class="fi" placeholder="Opcional"/></div>' +
@@ -7363,6 +7369,7 @@ function opAbrirModal(idCompra, idProv) {
 function opCargarPendientes(idCompra) {
   var idProv = $v('op-prov'), cont = $id('op-pend-list');
   if (!cont) return;
+  var fvEl = $id('op-favor'); if (fvEl) { var fv0 = idProv ? ((_OP.FAVOR || {})[String(idProv)] || 0) : 0; fvEl.textContent = idProv ? fmt(fv0) : '—'; fvEl.style.color = fv0 > 0 ? 'var(--success)' : ''; }
   if (!idProv) { cont.innerHTML = '<div class="tdim tc" style="padding:12px">Elegí el proveedor</div>'; opTotales(); return; }
   var pend = (_OP.PENDIENTES || []).filter(function(c) { return String(c.ID_PROVEEDOR) === String(idProv); });
   if (!pend.length) { cont.innerHTML = '<div class="tdim tc" style="padding:12px">Este proveedor no tiene facturas por pagar.</div>'; opTotales(); return; }
@@ -7415,6 +7422,11 @@ function opPintarFormas() {
           '<div class="fg"><label class="fl">Cuenta bancaria</label><select id="opf-ID_BANCO-' + i + '" class="fs"><option value="">' + ((_OP.BANCOS || []).length ? '— Elegir —' : 'Cargá la cuenta en Maestros › Bancos') + '</option>' +
           (_OP.BANCOS || []).map(function(b) { return '<option value="' + b.ID_BANCO + '"' + (String(f.ID_BANCO) === String(b.ID_BANCO) ? ' selected' : '') + '>' + opEsc(b.NOMBRE) + '</option>'; }).join('') + '</select></div>' +
           '<div class="fg"><label class="fl">Fecha de pago</label><input id="opf-FECHA_PAGO-' + i + '" type="date" class="fi" value="' + opEsc(f.FECHA_PAGO) + '"></div>';
+      } else if (f.FORMA === 'SISTEMA_ANTERIOR') {
+        h += '<div class="fg" style="flex:2"><label class="fl">De dónde sale (obligatorio)</label><input id="opf-DETALLE-' + i + '" class="fi" value="' + opEsc(f.DETALLE) + '" placeholder="Ej.: pagado en el sistema anterior, según resumen del proveedor"></div>';
+      } else if (f.FORMA === 'SALDO_A_FAVOR') {
+        var fvH = (_OP.FAVOR || {})[String($v('op-prov'))] || 0;
+        h += '<div class="fg" style="flex:2"><label class="fl">Disponible</label><div class="mono" style="padding:9px 0;font-weight:700;color:' + (fvH > 0 ? 'var(--success)' : 'var(--danger)') + '">' + fmt(fvH) + (fvH > 0 ? '' : ' · este proveedor no tiene saldo a favor') + '</div></div>';
       } else {
         var esBco = f.FORMA === 'TRANSFERENCIA', cjs = (_OP.CAJAS || []).filter(function(c) { return esBco ? c.TIPO === 'BANCO' : c.TIPO !== 'BANCO'; });
         h += '<div class="fg"><label class="fl">' + (esBco ? 'Sale de la cuenta del banco' : 'Sale de la caja') + '</label><select id="opf-ID_CAJA-' + i + '" class="fs"><option value="">' + (cjs.length ? '— Elegir —' : (esBco ? 'No hay cuenta de banco cargada' : 'No hay caja')) + '</option>' +
@@ -7443,22 +7455,26 @@ function opTotales() {
   var box = $id('op-totales');
   if (!box) return;
   opLeerFormas();
-  var ap = opAplicaLeer(), totAp = opR2(ap.reduce(function(s, a) { return s + a.IMPORTE; }, 0));
-  var totF = opR2(_opFormas.reduce(function(s, f) { return s + opFormaImporte(f); }, 0)), dif = opR2(totF - totAp);
+  var ap = opAplicaLeer(), totAp = opR2(ap.reduce(function(s, a) { return s + a.IMPORTE; }, 0)), aCta = opR2(opNum($v('op-acuenta')));
+  var totF = opR2(_opFormas.reduce(function(s, f) { return s + opFormaImporte(f); }, 0)), dif = opR2(totF - totAp - aCta);
+  var favUsa = opR2(_opFormas.reduce(function(s, f) { return s + (f.FORMA === 'SALDO_A_FAVOR' ? opFormaImporte(f) : 0); }, 0)), favHay = (_OP.FAVOR || {})[String($v('op-prov'))] || 0;
   var excede = ap.filter(function(a) { return a.IMPORTE > a.SALDO + 0.005; });
   box.innerHTML = '<div class="flex jb"><span>Se paga de facturas</span><b class="mono">' + fmt(totAp) + '</b></div>' +
+    (aCta > 0 ? '<div class="flex jb"><span>Pago a cuenta</span><b class="mono">' + fmt(aCta) + '</b></div>' : '') +
     '<div class="flex jb"><span>Formas de pago</span><b class="mono">' + fmt(totF) + '</b></div>' +
-    (Math.abs(dif) > 0.01 ? '<div class="flex jb" style="color:var(--danger)"><span>Diferencia</span><b class="mono">' + fmt(dif) + '</b></div><div class="tdim" style="font-size:11px">Tienen que ser iguales para confirmar.</div>' : (totAp > 0 ? '<div style="color:var(--success);font-weight:700">✓ Cuadra</div>' : '')) +
+    (Math.abs(dif) > 0.01 ? '<div class="flex jb" style="color:var(--danger)"><span>Diferencia</span><b class="mono">' + fmt(dif) + '</b></div><div class="tdim" style="font-size:11px">Tienen que ser iguales para confirmar.</div>' : (totAp + aCta > 0 ? '<div style="color:var(--success);font-weight:700">✓ Cuadra</div>' : '')) +
+    (favUsa > favHay + 0.005 ? '<div style="color:var(--danger);font-size:12px">El proveedor tiene ' + fmt(favHay) + ' de saldo a favor.</div>' : '') +
     (excede.length ? '<div style="color:var(--danger);font-size:12px">Hay importes mayores a lo que debe la factura.</div>' : '');
 }
 async function opGuardar() {
   opLeerFormas();
   var ap = opAplicaLeer();
   if (!$v('op-prov')) { toast('Elegí el proveedor', 'r2'); return; }
-  if (!ap.length) { toast('Tildá al menos una factura', 'r2'); return; }
+  var aCtaG = opR2(opNum($v('op-acuenta')));
+  if (!ap.length && !(aCtaG > 0)) { toast('Tildá al menos una factura o cargá el pago a cuenta', 'r2'); return; }
   var btn = $id('op-btn-ok'); if (btn) { btn.disabled = true; btn.innerHTML = 'Grabando…'; }
   try {
-    var r = await gsRun('gsOP_Grabar', { FECHA: $v('op-fecha'), ID_PROVEEDOR: $v('op-prov'), OBS: $v('op-obs'),
+    var r = await gsRun('gsOP_Grabar', { FECHA: $v('op-fecha'), ID_PROVEEDOR: $v('op-prov'), OBS: $v('op-obs'), A_CUENTA: aCtaG,
       APLICA: ap.map(function(a) { return { ID_COMPRA_ENC: a.ID_COMPRA_ENC, IMPORTE: a.IMPORTE }; }),
       FORMAS: _opFormas.map(function(f) { return { FORMA: f.FORMA, IMPORTE: opFormaImporte(f), ID_CAJA: f.ID_CAJA, DETALLE: f.DETALLE, ID_CHEQUE: f.ID_CHEQUE, NRO_CHEQUE: f.NRO_CHEQUE, ID_BANCO: f.ID_BANCO, FECHA_PAGO: f.FECHA_PAGO, TIPO_CHEQUE: f.TIPO_CHEQUE }; }) });
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo grabar', 'r2'); if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Confirmar pago'; } return; }
