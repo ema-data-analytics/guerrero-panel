@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="../icono-vulcan-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
-<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cob041220261"};</script>
+<script>window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "comb041220261"};</script>
 <style>
 /* App de clientes de Vulcan: taller y ruta. Fondo claro de papel, encabezado grafito, naranja Vulcan para acciones, rojo solo para la emergencia */
 :root{--bg:#f3f3ef;--card:#fff;--line:#dcdcd5;--fg:#1d2024;--dim:#5d636b;--head:#23272c;--headfg:#f4f4f2;--headdim:#c9ccd1;
@@ -111,7 +111,7 @@ textarea.in{height:auto;padding:10px 12px;resize:vertical}
 <script>
 /* App de clientes · Vulcan Tread (27/11/2026). Solo lectura de la flota de la empresa + botón de emergencia.
    Todo pasa por la función gs del sistema con el pase de sesión del usuario (rol CLIENTE_APP). */
-var APP_VER = '202612041414';
+var APP_VER = '202612041458';
 var CL = { ses: null, tab: 'ini', data: {}, eq: '', ver: '', emg: null, cub: null, pend: null };
 var CL_PV = '99990000000000';
 var CL_KEY = 'vulcan_cli_ses';
@@ -333,7 +333,7 @@ function vComb() {
   api('gsCLI_Comb', {}).then(function(r) { CB.d = r; CB.f = {}; CB.id = {}; cbPintar(); }).catch(function(e) { fallo('Combustible', e); });
 }
 function cbPintar(eqSel) {
-  var d = CB.d, h = cabecera('Combustible', 'Cada carga con las 3 fotos: surtidor, tablero y ticket') + '<div class="body">';
+  var d = CB.d, h = cabecera('Combustible', 'Cada carga con la foto del ticket (surtidor y tablero, si se puede)') + '<div class="body">';
   h += '<button class="btn btn-l" onclick="uniAlta()">➕ Agregar una unidad que no está</button>';
   if (!d.UNIDADES.length) { $('vista').innerHTML = h + '<div class="card pad s">No hay unidades cargadas. Agregá la primera con el botón de arriba.</div></div>'; return; }
   if (!d.CHOFERES.length) h += '<div class="aviso g1" style="cursor:pointer" onclick="ir(\'cho\')"><i class="dot"></i><span><b>Primero cargá tus choferes.</b> El chofer es obligatorio en cada carga. Tocá acá para darlos de alta.</span></div>';
@@ -350,7 +350,7 @@ function cbPintar(eqSel) {
     f('Chofer', '<select class="in" id="cb-ch">' + opt(d.CHOFERES.map(function(c) { return [c.V, c.T]; }), d.CHOFERES.length ? '— elegí el chofer —' : '— primero cargá tus choferes —') + '</select>') +
     f('Estación de servicio', '<input class="in" id="cb-lu" placeholder="Ej.: YPF Ruta 9 Güemes">') +
     '<div class="fld"><label>N° del ticket <span class="s">(si se lee)</span></label><input class="in" id="cb-co"></div>' +
-    '<div class="fld"><label>Fotos * (las 3 son obligatorias)</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
+    '<div class="fld"><label>Fotos (la del ticket es obligatoria; surtidor y tablero, si se puede)</label><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
     CB_FOTOS.map(function(x) { return '<label id="cb-b-' + x[0] + '" style="border:2px dashed #b8b8b0;border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;min-height:118px;display:flex;flex-direction:column;align-items:center;gap:3px"><b style="font-size:13.5px">📷 ' + x[1] + '</b><span class="s" style="font-size:11px">' + x[2] + '</span><img id="cb-p-' + x[0] + '" style="max-width:100%;max-height:70px;border-radius:6px;display:none" alt=""><span id="cb-s-' + x[0] + '" class="s" style="font-size:11.5px;color:var(--bad)">Tocá para sacarla</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="cbFoto(\'' + x[0] + '\',this)"></label>'; }).join('') + '</div></div>' +
     '<div id="cb-er"></div><button class="btn btn-p" id="cb-ok" onclick="cbGuardar()">Guardar la carga</button></div>';
   // resumen y últimas cargas
@@ -386,12 +386,12 @@ function cbGuardar() {
   o.ID_CHOFER = v('cb-ch'); if (!o.ID_CHOFER) return cbError('Elegí el chofer');
   o.LUGAR = v('cb-lu'); if (o.LUGAR.length < 2) return cbError('Falta la estación de servicio');
   o.COMPROBANTE = v('cb-co'); o.PROV_NOMBRE = o.LUGAR;
-  for (var i = 0; i < CB_FOTOS.length; i++) if (!CB.f[CB_FOTOS[i][0]]) return cbError('Falta la foto: ' + CB_FOTOS[i][1].toLowerCase());
+  for (var i = 0; i < CB_FOTOS.length; i++) if (CB_FOTOS[i][0] === 'TICK' && !CB.f[CB_FOTOS[i][0]]) return cbError('Falta la foto: ' + CB_FOTOS[i][1].toLowerCase());
   o.LITROS = String(lt); o.PRECIO_LT = String(pl); o.KM = String(km);
   var u = CB.d.UNIDADES.filter(function(x) { return String(x.ID) === o.ID_EQUIPO; })[0], b = $('cb-ok'); b.disabled = true; b.textContent = 'Subiendo las fotos…';
   var sube = function(i) {
     if (i >= CB_FOTOS.length) return Promise.resolve();
-    var k = CB_FOTOS[i][0]; if (CB.id[k]) { o['FOTO_' + k] = CB.id[k]; return sube(i + 1); }
+    var k = CB_FOTOS[i][0]; if (!CB.f[k]) return sube(i + 1); if (CB.id[k]) { o['FOTO_' + k] = CB.id[k]; return sube(i + 1); }
     return rpcImg('vt_as_img_put', { tok: CL.ses.token, tipo: 'COMB_' + k, ref: (u ? u.IDENT : 'combustible').substring(0, 60), data: CB.f[k] }).then(function(r) {
       if (!r || !r.ok || !r.id) throw new Error('No se pudo subir la foto (' + CB_FOTOS[i][1].toLowerCase() + '): ' + ((r && r.error) || 'sin señal') + '. Probá de nuevo cuando tengas señal.');
       CB.id[k] = r.id; o['FOTO_' + k] = r.id; return sube(i + 1); });
