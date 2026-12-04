@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612042150';
+var EMA_BUILD = '202612042200';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -22085,7 +22085,7 @@ function egTab(t) { EGR_.tab = t; egPintar(); var c = $id('eg-det'); if (c && c.
 function egTabla(cols, filas, pie) {
   return '<div class="tw"><table><thead><tr>' + cols.map(function(c) { return '<th' + (c.n ? ' class="tr"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
     (filas.length ? filas.map(function(f) { return '<tr>' + cols.map(function(c, i) { var v = f[i]; return '<td' + (c.n ? ' class="mono tr"' : '') + ' style="font-size:12px">' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.i ? egEsc(v) : (c.n ? fmtN(v) : egEsc(v))))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + cols.length + '" class="tc tdim" style="padding:14px">Sin movimientos en el período.</td></tr>') +
-    (pie ? '<tr style="background:var(--bg2,#f3f4f6);font-weight:700">' + pie.map(function(p, i) { return '<td' + (cols[i] && cols[i].n ? ' class="mono tr"' : '') + '>' + (p === '' ? '' : (cols[i] && cols[i].m ? fmt(p) : egEsc(p))) + '</td>'; }).join('') + '</tr>' : '') +
+    (pie ? '<tr style="background:var(--bg2,#f3f4f6);font-weight:700">' + pie.map(function(p, i) { return '<td' + (cols[i] && cols[i].n ? ' class="mono tr"' : '') + '>' + (p === '' ? '' : (cols[i] && cols[i].m ? fmt(p) : (cols[i] && cols[i].n && !cols[i].i && typeof p === 'number' ? fmtN(p) : egEsc(p)))) + '</td>'; }).join('') + '</tr>' : '') +
     '</tbody></table></div>';
 }
 function egFiltro(items, campos) {
@@ -22179,7 +22179,7 @@ function egImprimir() {
     if (s.html) return '<h2>' + egEsc(s.t) + '</h2><p>El detalle por persona lo ve solo quien tiene acceso a Sueldos.</p>';
     return '<h2>' + egEsc(s.t) + '</h2><table class="det"><thead><tr>' + s.cols.map(function(c) { return '<th' + (c.n ? ' style="text-align:right"' : '') + '>' + c.t + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (s.filas.length ? s.filas.map(function(f) { return '<tr>' + f.map(function(v, i) { var c = s.cols[i]; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (c.m ? fmt(v) : (c.d ? fmtD(v) : (c.i ? egEsc(v) : (c.n ? fmtN(v) : egEsc(v))))) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + s.cols.length + '">Sin movimientos en el período.</td></tr>') +
-      (s.pie ? '<tr style="font-weight:700;background:#f3f3f3">' + s.pie.map(function(p, i) { var c = s.cols[i] || {}; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (p === '' ? '' : (c.m ? fmt(p) : egEsc(p))) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
+      (s.pie ? '<tr style="font-weight:700;background:#f3f3f3">' + s.pie.map(function(p, i) { var c = s.cols[i] || {}; return '<td' + (c.n ? ' style="text-align:right"' : '') + '>' + (p === '' ? '' : (c.m ? fmt(p) : (c.n && !c.i && typeof p === 'number' ? fmtN(p) : egEsc(p)))) + '</td>'; }).join('') + '</tr>' : '') + '</tbody></table>';
   };
   var cuerpo = '<div class="enc"><div><h1>Egresos</h1><div class="emp">VULCAN TREAD NEUMÁTICOS S.R.L.</div></div><div style="text-align:right"><b>' + fmtD(d.DESDE) + ' al ' + fmtD(d.HASTA) + '</b><div class="emp">' + (d.SUC ? 'Sucursal ' + egEsc(d.SUC) : 'Todas las sucursales') + ' · impreso ' + fmtD(new Date()) + '</div></div></div>' +
     '<h2>Resumen por rubro</h2><table class="det"><thead><tr><th>Rubro</th><th style="text-align:right">Facturado</th><th style="text-align:right">%</th><th style="text-align:right">Pagado</th><th style="text-align:right">Período anterior</th></tr></thead><tbody>' +
