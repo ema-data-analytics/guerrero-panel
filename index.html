@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "oc041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "oc041220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041759';
+var EMA_BUILD = '202612041802';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -17174,17 +17174,16 @@ function ocProvNuevo() {
   $id('oc-pn-nom').focus();
 }
 async function ocProvGrabar() {
-  var nom = ($v('oc-pn-nom') || '').trim().toUpperCase(), cuit = ($v('oc-pn-cuit') || '').replace(/\D/g, '');
+  var nom = ($v('oc-pn-nom') || '').trim(), cuit = ($v('oc-pn-cuit') || '').replace(/\D/g, '');
   if (nom.length < 3) { toast('Escribí la razón social del proveedor', 'r2'); return; }
   if (cuit && cuit.length !== 11) { toast('El CUIT tiene que tener 11 números', 'r2'); return; }
-  var ya = OC_.d.PROVEEDORES.filter(function(p) { return (cuit && String(p.CUIT).replace(/\D/g, '') === cuit) || p.NOMBRE.toUpperCase() === nom || p.RAZON.toUpperCase() === nom; })[0];
-  if (ya) { toast('Ese proveedor ya está cargado: ' + ya.NOMBRE, 'w'); $id('oc-pnew').innerHTML = ''; ocProvFiltrar(String(ya.ID_PROVEEDOR)); return; }
   try {
-    var idP = await nextId('proveedores', 'ID_PROVEEDOR');
-    await ADB.put('proveedores', { ID_PROVEEDOR: idP, PROVEEDOR: nom, NOMBRE_FANTASIA: '', CONTACTO: '', TELEFONO: ($v('oc-pn-tel') || '').trim(), TELEFONO_CONTACTO: '', MAIL: ($v('oc-pn-mail') || '').trim(), DIRECCION: '', CUIT: cuit ? cuit.slice(0, 2) + '-' + cuit.slice(2, 10) + '-' + cuit.slice(10) : '', ID_CONDICION_IVA: 1, BANCO: '', CBU: '', CONDICION_PAGO: '', OBSERVACIONES: 'Alta desde orden de compra', ACTIVO: 1 });
+    var r = await gsRun('gsOC_ProvNuevo', { PROVEEDOR: nom, CUIT: cuit, TELEFONO: $v('oc-pn-tel'), MAIL: $v('oc-pn-mail') });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo');
     OC_.d = await gsRun('gsOC_Datos');
     if (typeof _mcDel === 'function') _mcDel('proveedores');
-    $id('oc-pnew').innerHTML = ''; $id('oc-pbus').value = ''; ocProvFiltrar(String(idP)); toast('Proveedor ' + nom + ' agregado ✓', 'g');
+    $id('oc-pnew').innerHTML = ''; $id('oc-pbus').value = ''; ocProvFiltrar(String(r.ID_PROVEEDOR));
+    toast(r.YA ? 'Ese proveedor ya estaba cargado: ' + r.NOMBRE + ' (quedó elegido)' : 'Proveedor ' + r.NOMBRE + ' agregado ✓', r.YA ? 'w' : 'g');
   } catch (e) { toast('No se pudo agregar el proveedor: ' + (e.message || e), 'r2'); }
 }
 function ocMonCambia() { var c = $id('oc-cot'); if (c) c.style.display = $v('oc-mon') === 'USD' ? '' : 'none'; ocTot(); }
