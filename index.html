@@ -1736,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041251';
+var EMA_BUILD = '202612041336';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -13422,7 +13422,7 @@ function puLista() {
   if (ots[PU_.os]) h += '<div class="pu-reg" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:var(--accent)"><div style="font-size:19px">Carga: <b>' + puEsc(ots[PU_.os].nro) + '</b> · ' + ots[PU_.os].n + (ots[PU_.os].n === 1 ? ' cubierta' : ' cubiertas') + '</div>' +
     (ids.length > 1 ? '<button class="pu-btn pu-min" onclick="puFijarOS(\'\')">Cambiar carga</button>' : '') + '</div>';
   h += puRelBanner();
-  h += puPesajeBanner();
+  h += puPesajeBanner(ots[PU_.os] ? ots[PU_.os].nro : '');
   h += '<div class="pu-h">1 · Elegí la cubierta</div><input class="pu-q" id="pu-q" placeholder="Marca grabada…" value="' + puEsc(PU_.q) + '" autocomplete="off" aria-label="Buscar por marca grabada">';
   if (!d.cubiertas.length) h += '<div class="card"><div class="card-body tdim">No hay cubiertas en OT abiertas. Se arma la OT en Producción por cubierta › Armar OT.</div></div>';
   if (puTodas()) {
@@ -14407,9 +14407,10 @@ function puPesarIns(id) { var p = PU_.f && PU_.f.pesar; return !!(p && id && p.i
 function puPesarCub(r) { return !!(PU_.f && PU_.f.pesar && PU_.f.pesar.cub && r.l.TIPO_LINEA !== 'HERRAMENTAL' && puPesarIns(r.reemp && r.idReal ? r.idReal : r.l.ID_INSUMO)); }
 function puSinPeso(r) { return (r.pa === '' || r.pa === undefined) && (r.pz === '' || r.pz === undefined) && Math.abs(puN(r.real) - (+r.l.CANTIDAD || 0)) < 1e-9 && puN(r.real) > 0; }
 function puPesoOk(r) { var a = puN(r.pa), z = puN(r.pz); return r.pa !== '' && r.pz !== '' && r.pa !== undefined && r.pz !== undefined && !isNaN(a) && !isNaN(z) && z <= a + 1e-9; }
-function puPesajeBanner() {
+// 04/12/2026 (Anibal): con una carga elegida, el aviso muestra solo lo que pide ESA carga (antes sumaba lo de otras cargas abiertas y pedía pesar insumos que esta carga no usa)
+function puPesajeBanner(nroOs) {
   var p = PU_.pes; if (!p || !p.ITEMS || !p.ITEMS.length) return '';
-  var sinIni = p.ITEMS.filter(function(i) { return !i.PES && i.PREVISTO; }) /* 02/11/2026: solo lo que la carga de hoy usa en esa estación */, abiertos = p.ITEMS.filter(function(i) { return i.PES && i.PES.ESTADO === 'ABIERTO'; });
+  var sinIni = p.ITEMS.filter(function(i) { return !i.PES && i.PREVISTO && (!nroOs || (i.PREVISTO.OS || []).indexOf(nroOs) !== -1); }) /* 02/11/2026: solo lo que la carga de hoy usa en esa estación */, abiertos = p.ITEMS.filter(function(i) { return i.PES && i.PES.ESTADO === 'ABIERTO'; });
   if (sinIni.length) return '<div class="pu-reg" style="border-color:var(--danger);background:var(--danger-light, #fde8e8)"><div style="font-size:19px;font-weight:700;color:var(--danger)">⚖ Falta el pesaje de inicio del día: ' + puEsc(sinIni.map(function(i) { return i.NOMBRE + (puTodas() ? ' (' + i.ESTACION + ')' : ''); }).join(', ')) + '</div>' +
     '<div style="font-size:15px">Hasta que no se pese lo que se retira, esta estación no deja cargar ese insumo.</div><button class="pu-btn" style="background:var(--danger);color:#fff;width:max-content" onclick="puPesaje(\'\')">Pesar ahora</button></div>';
   if (abiertos.length) return '<div class="pu-reg" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:var(--accent)"><div style="font-size:17px">⚖ Pesaje del día abierto: ' + puEsc(abiertos.map(function(i) { return i.NOMBRE; }).filter(function(n, k, a) { return a.indexOf(n) === k; }).join(', ')) + '. Al terminar el día pesá lo que sobra.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pu-btn pu-min" onclick="puPesaje(\'\')">Pesaje del día</button><button class="pu-btn pu-min" onclick="puPesaje(\'' + puEsc(p.MANANA || '') + '\')">⚖ Preparar mañana</button></div></div>';
