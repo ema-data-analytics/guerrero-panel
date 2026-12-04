@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612041808';
+var EMA_BUILD = '202612041810';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -17128,17 +17128,17 @@ async function ocFiltrar() {
 PC_TOUR.oc = [
   ["", "Órdenes de compra", "Acá se hacen los <b>pedidos formales a los proveedores</b>, en <b>pesos o en dólares</b>, y se saca el PDF para mandarles.<br>No cambia nada de lo demás: la <b>factura de compra</b>, la caja, los pagos y la cuenta corriente siguen <b>en pesos</b>, como siempre. La orden de compra no es obligatoria."],
   ["[onclick=\"ocForm()\"]", "＋ Nueva orden de compra", "Abre la orden para cargar: proveedor, moneda, renglones, condiciones y foto del presupuesto. Adentro también tiene su <b>❓ Ayuda</b>."],
-  ["#oc-f-prov", "Filtros", "Proveedor, estado (<b>abierta</b>, <b>recibida</b>, <b>anulada</b>), desde / hasta y el buscador (N°, proveedor u observación). <b>Limpiar</b> saca todos los filtros."],
+  ["#page-ordenes-compra .fbar", "Filtros", "Proveedor, estado (<b>abierta</b>, <b>recibida</b>, <b>anulada</b>), desde / hasta y el buscador (N°, proveedor u observación). <b>Limpiar</b> saca todos los filtros."],
   ["#oc-body", "La lista", "Una fila por orden: fecha, N° (OC-000001…), proveedor, cuántos renglones, moneda (con la cotización si es en dólares), total y estado."],
   ["[onclick^=\"ocPdf\"]", "📄 PDF", "La orden lista para <b>mandar al proveedor</b> o imprimir: renglones, neto, IVA, total y condiciones. En dólares también muestra el total en pesos a la cotización."],
-  ["[onclick^=\"ocForm(\"]", "✏ Editar", "Corregir una orden <b>abierta</b>. Una recibida o anulada ya no se puede editar."],
+  ["#oc-body [onclick^=\"ocForm(\"]", "✏ Editar", "Corregir una orden <b>abierta</b>. Una recibida o anulada ya no se puede editar."],
   ["[onclick*=\"RECIBIDA\"]", "📦 Recibida", "Cuando llegó lo pedido. Si fue por error, en la orden recibida aparece <b>↺ Volver a abrir</b>."],
   ["[onclick^=\"ocFactura\"]", "🧾 Cargar la factura", "Abre <b>Compras</b> con el proveedor ya elegido y arriba la lista de renglones de la orden, con el precio <b>pasado a pesos</b> si era en dólares. Se carga la factura como siempre, con lo que dice la factura."],
   ["[onclick^=\"ocAnularPedir\"]", "🚫 Anular", "Pide el motivo. La orden no se borra: queda en la lista como anulada."]
 ];
 PC_TOUR.ocform = [
   ["", "Cómo se carga la orden", "De arriba hacia abajo: proveedor → fecha y moneda → renglones → condiciones → grabar. Los campos con <b>*</b> son obligatorios."],
-  ["#oc-prov", "① Proveedor", "Escribí parte del nombre o el CUIT en <b>Buscar…</b> y elegilo. Si no está cargado, tocá <b>＋</b>: razón social, CUIT, teléfono y mail, y queda elegido. Si ya existía con ese CUIT o nombre, te elige el que estaba."],
+  [".selb-w:has(#oc-prov) || #oc-prov", "① Proveedor", "Tocá el campo, escribí parte del nombre y elegilo de la lista. Si no está cargado, tocá <b>＋</b>: razón social, CUIT, teléfono y mail, y queda elegido. Si ya existía con ese CUIT o nombre, te elige el que estaba."],
   ["#oc-fecha", "② Fecha", "Viene la de hoy."],
   ["#oc-mon", "③ Moneda", "<b>Pesos</b> o <b>Dólares</b>. Con dólares aparece <b>Cotización</b>: ponela y el sistema te muestra el total en pesos. Los números se escriben con puntos de miles y coma decimal: <b>1.475,50</b>."],
   ["[onclick=\"ocRenAgregar()\"]", "④ Renglones escritos", "Para lo que no está en el sistema (por ejemplo, repuestos de bombas): código, descripción, cantidad, unidad, <b>precio unitario sin IVA</b> e IVA. El subtotal se calcula solo. ✕ quita el renglón."],
@@ -17159,7 +17159,7 @@ async function ocForm(id) {
   var mon = o ? o.MONEDA : 'ARS';
   showModal('<div class="mh"><span class="mt">🧾 ' + (o ? 'Editar orden de compra ' + ocEsc(o.NRO) : 'Nueva orden de compra') + '</span><span style="display:flex;gap:6px;align-items:center"><button class="btn btn-s btn-sm" onclick="pcAyuda(\'ocform\')">❓ Ayuda</button><button class="mc" onclick="closeModal()">×</button></span></div><div class="mb2">' +
     '<div class="g4 mb3" style="gap:10px">' +
-    '<div class="fg" style="grid-column:span 2"><label class="fl">Proveedor *</label><div style="display:flex;gap:6px"><input id="oc-pbus" class="fi" style="max-width:150px" placeholder="Buscar…" oninput="ocProvFiltrar()"><select id="oc-prov" class="fs" onchange="ocProvCambia()"></select><button class="btn btn-s btn-sm" title="Proveedor nuevo" onclick="ocProvNuevo()">＋</button></div><div id="oc-pinfo" class="tdim" style="font-size:11px;min-height:14px"></div><div id="oc-pnew"></div></div>' +
+    '<div class="fg" style="grid-column:span 2"><label class="fl">Proveedor *</label><div style="display:flex;gap:6px"><select id="oc-prov" class="fs" data-filtro onchange="ocProvCambia()"></select><button class="btn btn-s btn-sm" title="Proveedor nuevo" onclick="ocProvNuevo()">＋</button></div><div id="oc-pinfo" class="tdim" style="font-size:11px;min-height:14px"></div><div id="oc-pnew"></div></div>' +
     '<div class="fg"><label class="fl">Fecha *</label><input id="oc-fecha" class="fi" type="date" value="' + fIso + '"></div>' +
     '<div class="fg"><label class="fl">Moneda *</label><div style="display:flex;gap:6px"><select id="oc-mon" class="fs" onchange="ocMonCambia()"><option value="ARS"' + (mon === 'ARS' ? ' selected' : '') + '>Pesos</option><option value="USD"' + (mon === 'USD' ? ' selected' : '') + '>Dólares</option></select><input id="oc-cot" class="fi" type="number" min="0" step="0.01" placeholder="Cotización" title="Cotización del dólar (opcional)" value="' + (o && o.COTIZACION ? o.COTIZACION : '') + '" oninput="ocTot()"></div></div>' +
     '</div>' +
@@ -17179,7 +17179,7 @@ async function ocForm(id) {
 }
 function ocProvFiltrar(sel) {
   var s = $id('oc-prov'); if (!s) return;
-  var q = ($v('oc-pbus') || '').toUpperCase().trim(), cur = sel !== undefined && sel !== '' ? String(sel) : s.value;
+  var q = '', cur = sel !== undefined && sel !== '' ? String(sel) : s.value;
   var l = OC_.d.PROVEEDORES.filter(function(p) { return !q || (p.NOMBRE + ' ' + p.RAZON + ' ' + p.CUIT).toUpperCase().indexOf(q) !== -1 || String(p.ID_PROVEEDOR) === cur; });
   s.innerHTML = '<option value="">— Elegí —</option>' + l.map(function(p) { return '<option value="' + p.ID_PROVEEDOR + '"' + (String(p.ID_PROVEEDOR) === cur ? ' selected' : '') + '>' + ocEsc(p.NOMBRE) + '</option>'; }).join('');
   if (q && l.length === 1 && !cur) s.value = String(l[0].ID_PROVEEDOR);
@@ -17204,7 +17204,7 @@ async function ocProvGrabar() {
     if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo');
     OC_.d = await gsRun('gsOC_Datos');
     if (typeof _mcDel === 'function') _mcDel('proveedores');
-    $id('oc-pnew').innerHTML = ''; $id('oc-pbus').value = ''; ocProvFiltrar(String(r.ID_PROVEEDOR));
+    $id('oc-pnew').innerHTML = ''; ocProvFiltrar(String(r.ID_PROVEEDOR));
     toast(r.YA ? 'Ese proveedor ya estaba cargado: ' + r.NOMBRE + ' (quedó elegido)' : 'Proveedor ' + r.NOMBRE + ' agregado ✓', r.YA ? 'w' : 'g');
   } catch (e) { toast('No se pudo agregar el proveedor: ' + (e.message || e), 'r2'); }
 }
