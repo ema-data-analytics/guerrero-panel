@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "mec031220264"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "adel041220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -382,6 +382,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
         <div class="nav-item" data-page="carga-transporte"><span class="nav-icon"><i class="fas fa-truck-moving"></i></span> Transporte</div>
         <div class="nav-item" data-page="carga-impositivo"><span class="nav-icon"><i class="fas fa-file-invoice"></i></span> Impositivo</div>
         <div class="nav-item" data-page="carga-sueldos"><span class="nav-icon"><i class="fas fa-users"></i></span> Sueldos</div>
+        <div class="nav-item" data-page="carga-adelantos"><span class="nav-icon"><i class="fas fa-hand-holding-usd"></i></span> Adelantos de sueldo</div>
       </div></div>
       <div class="sb-grp" data-g="per"><div class="sb-gh" onclick="menuGrupo('per')"><span class="sb-gi-ic">👥</span><span class="sb-gt">Personal</span><span class="sb-car">›</span></div><div class="sb-gl">
         <div class="nav-item" data-page="abm-empleados"><span class="nav-icon"><i class="fas fa-id-badge"></i></span> Empleados</div>
@@ -472,6 +473,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
     <div id="page-carga-transporte" class="hidden"></div>
     <div id="page-carga-impositivo" class="hidden"></div>
     <div id="page-carga-sueldos" class="hidden"></div>
+    <div id="page-carga-adelantos" class="hidden"></div>
     <div id="page-asistencia" class="hidden"></div>
     <div id="page-fichaje" class="hidden"></div>
     <div id="page-recapados" class="hidden"></div>
@@ -796,7 +798,7 @@ function _mcDelAll(){ _MC={}; }
 var PAGINA_MODULO = {
   'dashboard':'REPORTES', 'whatsapp':'VENTAS', 'emergencias':'VENTAS', 'avisos-cli':'VENTAS', 'carga-produccion':'PRODUCCION', 'ordenes-trabajo':'PRODUCCION', 'recetas':'PRODUCCION', 'stock-insumos':'PRODUCCION', 'produccion-cubiertas':'PRODUCCION', 'tablero-linea':'PRODUCCION', 'documentos':'PRODUCCION', 'puesto-estacion':'PRODUCCION', 'ventas':'VENTAS', 'taller':'VENTAS', 'flota':'VENTAS', 'precios-nuevos':'VENTAS', 'catalogo-tienda':'VENTAS', 'margen':'VENTAS', 'armado':'VENTAS', 'pedidos-web':'VENTAS', 'carga-compras':'COMPRAS',
   'carga-gastos':'GASTOS', 'carga-financiero':'ADMINISTRACION', 'carga-transporte':'ADMINISTRACION',
-  'carga-impositivo':'ADMINISTRACION', 'carga-sueldos':'ADMINISTRACION', 'asistencia':'ADMINISTRACION', 'fichaje':'PRODUCCION', 'carga-combustible':'COMBUSTIBLE',
+  'carga-impositivo':'ADMINISTRACION', 'carga-sueldos':'ADMINISTRACION', 'carga-adelantos':'ADMINISTRACION', 'asistencia':'ADMINISTRACION', 'fichaje':'PRODUCCION', 'carga-combustible':'COMBUSTIBLE',
   'cheques':'COBRANZAS', 'cobranzas':'COBRANZAS', 'caja':'COBRANZAS', 'cta-cte-clientes':'COBRANZAS',
   'ordenes-pago':'PAGOS', 'cta-cte-proveedores':'PAGOS',
   'estado-resultados':'REPORTES', 'rpt-ventas':'REPORTES', 'rpt-produccion':'REPORTES', 'rpt-gastos':'REPORTES',
@@ -1473,7 +1475,8 @@ function getPage(name) {
     'carga-financiero':  function(){ if(typeof renderCargaFinanciero!=='undefined') renderCargaFinanciero(); },
     'carga-transporte':  function(){ if(typeof renderCargaTransporte!=='undefined') renderCargaTransporte(); },
     'carga-impositivo':  function(){ if(typeof renderCargaImpositivo!=='undefined') renderCargaImpositivo(); },
-    'carga-sueldos':     function(){ if(typeof renderCargaSueldos!=='undefined') renderCargaSueldos(); }
+    'carga-sueldos':     function(){ if(typeof renderCargaSueldos!=='undefined') renderCargaSueldos(); },
+    'carga-adelantos':   function(){ if(typeof renderCargaAdelantos!=='undefined') renderCargaAdelantos(); }
   };
   return pages[name] || null;
 }
@@ -1733,7 +1736,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612031943';
+var EMA_BUILD = '202612041251';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -5610,7 +5613,7 @@ async function admAnular(tipo, id) {
     var r = tipo === 'GASTO' ? await gsRun('gsGAS_Anular', id, mot) : await gsRun('gsADM_Anular', tipo, id, mot);
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo anular', 'r2'); if (b) b.disabled = false; return; }
     toast('Anulado ✓', 'g');
-    if (typeof _mcDel === 'function') { ['movimientos_caja', 'carga_gastos', 'carga_impositivo', 'carga_sueldos', 'carga_transporte'].forEach(function(x) { _mcDel(x); }); }
+    if (typeof _mcDel === 'function') { ['movimientos_caja', 'carga_gastos', 'carga_impositivo', 'carga_sueldos', 'carga_adelantos', 'carga_transporte'].forEach(function(x) { _mcDel(x); }); }
     closeModal();
     if (typeof window._admDespues === 'function') window._admDespues();
   } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) b.disabled = false; }
@@ -5618,7 +5621,7 @@ async function admAnular(tipo, id) {
 async function admGrabar(tipo, rec) {
   var r = await gsRun('gsADM_Grabar', tipo, rec);
   if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudo grabar');
-  if (typeof _mcDel === 'function') { ['movimientos_caja', 'carga_impositivo', 'carga_sueldos', 'carga_transporte'].forEach(function(x) { _mcDel(x); }); }
+  if (typeof _mcDel === 'function') { ['movimientos_caja', 'carga_impositivo', 'carga_sueldos', 'carga_adelantos', 'carga_transporte'].forEach(function(x) { _mcDel(x); }); }
   return r;
 }
 </script>
@@ -25385,7 +25388,7 @@ async function renderCargaSueldos() {
     '<div class="fg"><label class="fl">ANSSAL 0.5% ($)</label><input id="su-anssal" class="fi" type="number" min="0" step="0.01" value="0" oninput="suCalcular()"/></div>' +
     '<div class="fg"><label class="fl">Sindicato % ($)</label><input id="su-sindicato" class="fi" type="number" min="0" step="0.01" value="0" oninput="suCalcular()"/></div>' +
     '</div>' +
-    '<div class="fg mb2"><label class="fl">Adelantos / Otros Descuentos ($)</label><input id="su-otros-ded" class="fi" type="number" min="0" step="0.01" value="0" oninput="suCalcular()"/></div>' +
+    '<div class="fg mb2"><label class="fl">Otros descuentos ($)</label><input id="su-otros-ded" class="fi" type="number" min="0" step="0.01" value="0" oninput="suCalcular()"/></div>' +
 
     '<div style="background:var(--danger-light);border-radius:6px;padding:8px 12px;margin-bottom:12px;display:flex;justify-content:space-between">' +
     '<span style="font-weight:700;font-size:13px">TOTAL DEDUCCIONES</span>' +
@@ -25397,6 +25400,7 @@ async function renderCargaSueldos() {
     '<span style="font-weight:700;font-size:14px;color:#fff">NETO A COBRAR</span>' +
     '<span id="su-neto" class="mono" style="font-weight:900;font-size:20px;color:#4ade80">$ 0,00</span>' +
     '</div>' +
+    '<div id="su-adl" style="display:none;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 14px;margin:-6px 0 14px;font-size:13px"></div>' +
 
     '<div class="fr mb3">' +
     '<div class="fg"><label class="fl">Forma de Pago</label>' +
@@ -25460,8 +25464,16 @@ async function suBuscarEmpleado(q) {
   }).join('');
 }
 
+var _suAdl = { total: 0, n: 0 };
+// 04/12/2026: los adelantos pendientes del empleado se descuentan solos al guardar el sueldo (lo hace el servidor; acá solo se muestran)
+async function suAdelantos(id) {
+  _suAdl = { total: 0, n: 0 };
+  if (id) { try { (await ADB.getAll('carga_adelantos')).forEach(function(a) { if (String(a.ID_EMPLEADO) === String(id) && a.ESTADO === 'ACTIVO') { _suAdl.total += Number(a.IMPORTE) || 0; _suAdl.n++; } }); } catch (e) {} }
+  _suAdl.total = Math.round(_suAdl.total * 100) / 100; suCalcular();
+}
 async function suSeleccionarEmp(id) {
   if (!_suEmpleados.length) _suEmpleados = await ADB.getAll('m_empleados');
+  suAdelantos(id);
   var emp = _suEmpleados.find(function(e){ return String(e.ID_EMPLEADO)===String(id); });
   if (!emp) return;
   $id('su-emp-id').value = id;
@@ -25518,6 +25530,10 @@ function suCalcular() {
   $id('su-bruto').textContent = fmt(bruto);
   $id('su-deducciones').textContent = fmt(dedTotal);
   $id('su-neto').textContent = fmt(neto);
+  var ad = $id('su-adl');
+  if (ad) { if (_suAdl.n) { var pg = Math.round((neto - _suAdl.total) * 100) / 100; ad.style.display = '';
+    ad.innerHTML = 'Adelantos pendientes: <b>' + fmt(_suAdl.total) + '</b> (' + _suAdl.n + ') · se descuentan solos al guardar.<br>Sale de la caja ahora: <b style="font-size:15px;color:' + (pg < 0 ? '#b91c1c' : '#15803d') + '">' + fmt(pg) + '</b>' + (pg < 0 ? ' · <b style="color:#b91c1c">los adelantos superan el neto</b>' : ''); }
+    else { ad.style.display = 'none'; ad.innerHTML = ''; } }
 }
 
 async function suGuardar() {
@@ -25546,12 +25562,13 @@ async function suGuardar() {
   if (!$v('su-caja')) { toast('Elegí de qué caja sale', 'r2'); return; }
   var btn = $id('btn-su-guardar'); if (btn) btn.disabled = true;
   try {
-    await admGrabar('SUELDO', { FECHA_PAGO: $v('su-fecha-pago') || fechaISO(new Date()), ID_EMPLEADO: empId, PERIODO: periodo, CATEGORIA: $v('su-categoria'),
+    var rSu = await admGrabar('SUELDO', { FECHA_PAGO: $v('su-fecha-pago') || fechaISO(new Date()), ID_EMPLEADO: empId, PERIODO: periodo, CATEGORIA: $v('su-categoria'),
       BASICO: basico, ANTIGUEDAD: antig, HS_EXTRA: hsExtra, PRESENTISMO: present, ADICIONAL_PROD: adicProd, OTROS_HAB: otrosHab,
       JUBILACION: jubil, OBRA_SOCIAL: obraSoc, ANSSAL: anssal, SINDICATO: sindic, OTROS_DED: otrosDed, FORMA_PAGO: $v('su-forma-pago'), ID_CAJA: $v('su-caja'), OBSERVACIONES: $v('su-obs') });
     if (btn) btn.disabled = false;
     admLlenarCajas('su-caja');
-    toast('Liquidacion guardada OK', 'g');
+    toast(rSu && Number(rSu.ADELANTOS) > 0 ? 'Sueldo guardado ✓ · se descontaron ' + fmt(rSu.ADELANTOS) + ' de adelantos' : 'Liquidacion guardada OK', 'g');
+    _suAdl = { total: 0, n: 0 };
     // Reset form
     $id('su-emp-id').value = '';
     $id('su-emp-buscar').value = '';
@@ -25561,6 +25578,71 @@ async function suGuardar() {
     suCalcular();
     await suRefreshHist();
   } catch(e) { toast('Error: '+e.message, 'r2'); if (btn) btn.disabled = false; }
+}
+
+// ── ADELANTOS DE SUELDO (04/12/2026, Anibal): la plata sale de la caja cuando se da; al liquidar el sueldo se descuenta sola ──
+var _AD = { emps: [], lista: [], filtro: 'PEND', pag: 0 };
+async function renderCargaAdelantos() {
+  var el = $id('page-carga-adelantos'); if (!el) return;
+  el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-hand-holding-usd" style="color:var(--warn)"></i> Adelantos de sueldo</div>' +
+    '<div class="page-sub">LA PLATA SALE DE LA CAJA HOY · SE DESCUENTA SOLA EN EL SUELDO</div></div></div>' +
+    '<div class="content"><div class="g2" style="align-items:start"><div>' +
+    '<div class="card mb4"><div class="card-hd"><span class="card-title">Nuevo adelanto</span></div><div class="card-body">' +
+    '<div class="fg mb3"><label class="fl">Empleado *</label><select id="ad-emp" class="fs" onchange="adEmpInfo()"><option value="">Cargando…</option></select><div id="ad-emp-info" class="tdim" style="font-size:12px;margin-top:4px"></div></div>' +
+    '<div class="fr mb3"><div class="fg"><label class="fl">Fecha *</label><input id="ad-fecha" class="fi" type="date" value="' + fechaISO(new Date()) + '"></div>' +
+    '<div class="fg"><label class="fl">Importe *</label><input id="ad-imp" class="fi" inputmode="decimal" placeholder="Ej.: 50000"></div></div>' +
+    '<div class="fg mb3"><label class="fl">Sale de *</label><select id="ad-caja" class="fs"><option value="">Cargando…</option></select></div>' +
+    '<div class="fg mb3"><label class="fl">Observación</label><input id="ad-obs" class="fi" placeholder="Opcional"></div>' +
+    '<div class="al al-b mb3" style="font-size:12px">Cuando se liquide el sueldo de este empleado, el sistema descuenta solo sus adelantos pendientes y de la caja sale únicamente lo que falta pagar.</div>' +
+    '<button class="btn btn-p" id="ad-btn" style="width:100%;justify-content:center" onclick="adGuardar()"><i class="fas fa-check-circle"></i> Registrar adelanto</button>' +
+    '</div></div></div>' +
+    '<div class="card"><div class="card-hd"><span class="card-title">Adelantos</span><span class="badge b-warn" id="ad-cnt">…</span></div>' +
+    '<div class="fbar" style="flex-wrap:wrap;gap:8px"><select id="ad-fil" class="fs" style="width:170px" onchange="_AD.filtro=this.value;_AD.pag=0;adPintar()"><option value="PEND">Pendientes de descontar</option><option value="DESC">Ya descontados</option><option value="ANU">Anulados</option><option value="TODOS">Todos</option></select>' +
+    '<input id="ad-bus" class="fi" style="width:180px" placeholder="Buscar empleado…" oninput="_AD.pag=0;adPintar()"></div>' +
+    '<div class="tw"><table><thead><tr><th></th><th>Fecha</th><th>Empleado</th><th class="tr">Importe</th><th>Estado</th></tr></thead><tbody id="ad-body"></tbody><tfoot id="ad-pie"></tfoot></table></div><div id="ad-pag" class="flex jb" style="padding:8px 12px"></div></div>' +
+    '</div></div>';
+  admLlenarCajas('ad-caja');
+  await adCargar();
+}
+async function adCargar() {
+  try { _AD.emps = (await ADB.getAll('m_empleados')).filter(function(e) { return String(e.ACTIVO) !== '0'; }).sort(function(a, b) { return ((a.APELLIDO || '') + (a.NOMBRE || '')).localeCompare((b.APELLIDO || '') + (b.NOMBRE || '')); });
+    _AD.lista = await ADB.getAll('carga_adelantos'); } catch (e) { var b = $id('ad-body'); if (b) b.innerHTML = '<tr><td colspan="5"><div class="al al-r">Error: ' + gaEsc(e.message || e) + '</div></td></tr>'; return; }
+  var sel = $id('ad-emp'); if (sel) { var v = sel.value; sel.innerHTML = '<option value="">— Elegí el empleado —</option>' + _AD.emps.map(function(e) { return '<option value="' + gaEsc(e.ID_EMPLEADO) + '"' + (String(v) === String(e.ID_EMPLEADO) ? ' selected' : '') + '>' + gaEsc((e.APELLIDO || '') + ', ' + (e.NOMBRE || '')) + '</option>'; }).join(''); }
+  adEmpInfo(); adPintar();
+}
+function adNom(id) { var e = _AD.emps.filter(function(x) { return String(x.ID_EMPLEADO) === String(id); })[0]; return e ? (e.APELLIDO || '') + ', ' + (e.NOMBRE || '') : String(id); }
+function adEmpInfo() {
+  var id = $v('ad-emp'), el = $id('ad-emp-info'); if (!el) return; if (!id) { el.textContent = ''; return; }
+  var pend = _AD.lista.filter(function(a) { return String(a.ID_EMPLEADO) === String(id) && a.ESTADO === 'ACTIVO'; }), t = pend.reduce(function(s, a) { return s + (Number(a.IMPORTE) || 0); }, 0);
+  el.innerHTML = pend.length ? 'Ya tiene <b>' + pend.length + '</b> adelanto(s) pendiente(s) por <b>' + fmt(t) + '</b>.' : 'No tiene adelantos pendientes.';
+}
+function adPintar() {
+  var q = String($v('ad-bus') || '').toUpperCase(), f = _AD.filtro;
+  var L = _AD.lista.filter(function(a) { if (f === 'PEND' && a.ESTADO !== 'ACTIVO') return false; if (f === 'DESC' && a.ESTADO !== 'DESCONTADO') return false; if (f === 'ANU' && a.ESTADO !== 'ANULADO') return false; return !q || adNom(a.ID_EMPLEADO).toUpperCase().indexOf(q) !== -1; })
+    .sort(function(a, b) { return (Number(b.FECHA) || 0) - (Number(a.FECHA) || 0) || (Number(b.ID_ADELANTO) || 0) - (Number(a.ID_ADELANTO) || 0); });
+  var tam = 20, np = Math.max(1, Math.ceil(L.length / tam)); if (_AD.pag >= np) _AD.pag = np - 1; var V = L.slice(_AD.pag * tam, _AD.pag * tam + tam);
+  var est = { ACTIVO: '<span class="badge b-warn">Pendiente</span>', DESCONTADO: '<span class="badge b-green">Descontado en sueldo</span>', ANULADO: '<span class="badge b-red">Anulado</span>' };
+  $id('ad-cnt').textContent = L.length;
+  $id('ad-body').innerHTML = V.length ? V.map(function(a) {
+    return '<tr><td>' + (a.ESTADO === 'ACTIVO' ? '<button class="btn btn-xs btn-s" title="Anular" onclick="admAnularPedir(\'ADELANTO\',\'' + gaEsc(a.ID_ADELANTO) + '\',\'Adelanto ' + gaEsc(adNom(a.ID_EMPLEADO)).replace(/'/g, '') + '\',' + (Number(a.IMPORTE) || 0) + ',adCargar)"><i class="fas fa-ban"></i></button>' : '') + '</td>' +
+      '<td>' + (a.FECHA ? new Date(Number(a.FECHA)).toLocaleDateString('es-AR') : '') + '</td><td>' + gaEsc(adNom(a.ID_EMPLEADO)) + (a.OBSERVACIONES ? '<div class="tdim" style="font-size:11px">' + gaEsc(a.OBSERVACIONES) + '</div>' : '') + '</td>' +
+      '<td class="tr mono">' + fmt(Number(a.IMPORTE) || 0) + '</td><td>' + (est[a.ESTADO] || gaEsc(a.ESTADO)) + '</td></tr>'; }).join('') : '<tr><td colspan="5" class="tdim tc" style="padding:16px">No hay adelantos</td></tr>';
+  var tot = L.reduce(function(s, a) { return s + (Number(a.IMPORTE) || 0); }, 0);
+  $id('ad-pie').innerHTML = L.length ? '<tr><td colspan="3" class="tr"><b>Total</b></td><td class="tr mono"><b>' + fmt(tot) + '</b></td><td></td></tr>' : '';
+  $id('ad-pag').innerHTML = np > 1 ? '<button class="btn btn-xs btn-s" ' + (_AD.pag ? '' : 'disabled') + ' onclick="_AD.pag--;adPintar()">‹ Anterior</button><span class="tdim" style="font-size:12px">Página ' + (_AD.pag + 1) + ' de ' + np + '</span><button class="btn btn-xs btn-s" ' + (_AD.pag < np - 1 ? '' : 'disabled') + ' onclick="_AD.pag++;adPintar()">Siguiente ›</button>' : '';
+}
+async function adGuardar() {
+  var emp = $v('ad-emp'), imp = gaNum($v('ad-imp')), caja = $v('ad-caja');
+  if (!emp) { toast('Elegí el empleado', 'r2'); return; }
+  if (!(imp > 0)) { toast('Escribí el importe', 'r2'); return; }
+  if (!caja) { toast('Elegí de qué caja sale', 'r2'); return; }
+  var b = $id('ad-btn'); if (b) b.disabled = true;
+  try {
+    await admGrabar('ADELANTO', { FECHA: $v('ad-fecha') || fechaISO(new Date()), ID_EMPLEADO: emp, IMPORTE: imp, ID_CAJA: caja, OBSERVACIONES: $v('ad-obs') });
+    toast('Adelanto registrado ✓', 'g'); $id('ad-imp').value = ''; $id('ad-obs').value = '';
+    admLlenarCajas('ad-caja'); await adCargar();
+  } catch (e) { toast('Error: ' + (e.message || e), 'r2'); }
+  if (b) b.disabled = false;
 }
 
 async function suRefreshHist() {
@@ -25597,6 +25679,7 @@ async function suRefreshHist() {
       '<div style="font-size:11px;color:var(--dim);margin-top:4px;display:flex;gap:16px">' +
       '<span>Bruto: <b>'+fmt(s.BRUTO||0)+'</b></span>' +
       '<span>Ded: <b style="color:var(--danger)">'+fmt(s.DEDUCCIONES||0)+'</b></span>' +
+      (Number(s.ADELANTOS) > 0 ? '<span>Adelantos: <b style="color:#c2410c">'+fmt(s.ADELANTOS)+'</b> · Pagado: <b>'+fmt(s.PAGADO||0)+'</b></span>' : '') +
       '<span>'+s.FORMA_PAGO+'</span>' +
       '</div>' +
       '</div>';
