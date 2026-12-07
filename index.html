@@ -7690,7 +7690,13 @@ async function renderStock() {
 }
 
 // ── Stock general ──
-var STG_ = { d: null, vista: 'INS', q: '', rubro: '', est: 'MOV', lim: 150 };
+var STG_ = { d: null, vista: 'INS', q: '', rubro: '', est: 'MOV', lim: 150, suc: null };
+// 07/12/2026: stock por sucursal (solo artículos de venta; los insumos son de planta)
+function stgSucs() { return (STG_.d && STG_.d.SUCURSALES && STG_.d.SUCURSALES.length) ? STG_.d.SUCURSALES : [{ CODIGO: 'PLANTA', NOMBRE: 'PLANTA' }, { CODIGO: 'GUEMES', NOMBRE: 'SUCURSAL GÜEMES' }, { CODIGO: 'SALTA', NOMBRE: 'SUCURSAL SALTA' }]; }
+function stgSucNom(c) { var x = stgSucs().filter(function(s) { return s.CODIGO === c; })[0]; return x ? x.NOMBRE : c; }
+function stgPorSuc() { return STG_.vista === 'ART' && !!STG_.suc; }
+function stgSt(x) { return (stgPorSuc() && x.STOCK_SUC) ? (x.STOCK_SUC[STG_.suc] || 0) : x.STOCK; }
+function stgVal(x) { return stgPorSuc() ? Math.round(stgSt(x) * (x.COSTO || 0)) : (x.VALOR || 0); }
 function stgN(n, dec) { if (n === null || n === undefined || n === '') return '—'; var x = Math.round(n * 1000) / 1000; return x.toLocaleString('es-AR', { maximumFractionDigits: dec === undefined ? 3 : dec }); }
 function stgP(n) { return '$ ' + Math.round(n || 0).toLocaleString('es-AR'); }
 function stgE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -7698,12 +7704,15 @@ async function stGenCargar() {
   var el = $id('st-gen'); if (!el) return;
   try { STG_.d = await gsRun('gsST_General'); } catch (e) { el.innerHTML = '<div class="al al-r">' + stgE(e.message) + '</div>'; return; }
   if (!STG_.d || !STG_.d.ok) { el.innerHTML = '<div class="al al-r">' + stgE((STG_.d && STG_.d.error) || 'No se pudo calcular el stock') + '</div>'; return; }
+  if (STG_.suc === null) STG_.suc = (STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS') ? STG_.d.MI_SUC : '';
+  if (STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS' && STG_.vista === 'INS') { STG_.vista = 'ART'; if (STG_.est === 'MOV') STG_.est = ''; }
   stGenPintar();
 }
 function stgLista() { return STG_.vista === 'INS' ? STG_.d.INSUMOS : STG_.d.ARTICULOS; }
 function stgEstado(x) {
-  if (x.STOCK <= 0) return 'SIN';
-  if (x.MINIMO > 0 && x.STOCK <= x.MINIMO) return 'MIN';
+  var st = stgSt(x);
+  if (st <= 0) return 'SIN';
+  if (x.MINIMO > 0 && st <= x.MINIMO) return 'MIN';
   return 'OK';
 }
 function stgFiltrar() {
@@ -7712,9 +7721,9 @@ function stgFiltrar() {
     if (STG_.rubro && x.RUBRO !== STG_.rubro) return false;
     var e = stgEstado(x);
     if (STG_.est === 'MOV' && STG_.vista === 'INS' && !x.MOVIO && !x.POR_RECIBIR && !x.EN_APROBACION && !(x.MINIMO > 0)) return false;
-    if (STG_.est === 'CON' && !(x.STOCK > 0)) return false;
+    if (STG_.est === 'CON' && !(stgSt(x) > 0)) return false;
     if (STG_.est === 'SIN' && e !== 'SIN') return false;
-    if (STG_.est === 'MIN' && e !== 'MIN' && !(x.MINIMO > 0 && x.STOCK <= x.MINIMO)) return false;
+    if (STG_.est === 'MIN' && e !== 'MIN' && !(x.MINIMO > 0 && stgSt(x) <= x.MINIMO)) return false;
     if (STG_.est === 'REC' && !(x.POR_RECIBIR > 0)) return false;
     if (STG_.est === 'APR' && !(x.EN_APROBACION > 0)) return false;
     if (!ws.length) return true;
@@ -7729,17 +7738,18 @@ function stGenPintar() {
   var k = function(t, v, s, c, on) { return '<div class="stat" style="border-top:3px solid ' + c + (on ? ';cursor:pointer' : '') + '"' + (on ? ' onclick="' + on + '"' : '') + '><div class="stat-label">' + t + '</div><div class="stat-val" style="font-size:24px;line-height:1.2">' + v + '</div><div class="stat-sub">' + s + '</div></div>'; };
   var h = '<div class="g4 mb3">' +
     k('Insumos con stock', I.filter(function(x) { return x.STOCK > 0; }).length, 'valor ' + stgP(sum(I, function(x) { return x.VALOR; })), 'var(--accent)') +
-    k('Artículos con stock', A.filter(function(x) { return x.STOCK > 0; }).length, 'valor ' + stgP(sum(A, function(x) { return x.VALOR; })), 'var(--success)') +
+    k('Artículos con stock' + (STG_.suc ? ' · ' + stgE(stgSucNom(STG_.suc)) : ''), A.filter(function(x) { return (STG_.suc && x.STOCK_SUC ? (x.STOCK_SUC[STG_.suc] || 0) : x.STOCK) > 0; }).length, 'valor ' + stgP(sum(A, function(x) { return STG_.suc && x.STOCK_SUC ? Math.round((x.STOCK_SUC[STG_.suc] || 0) * (x.COSTO || 0)) : x.VALOR; })), 'var(--success)') +
     k('Bajo el mínimo', bajo(I) + bajo(A), bajo(I) + ' insumos · ' + bajo(A) + ' artículos', 'var(--danger)', "STG_.est='MIN';stGenPintar()") +
     k('Compras sin recibir', d.COMPRAS_PENDIENTES, d.REMITOS_A_APROBAR ? d.REMITOS_A_APROBAR + ' remito' + (d.REMITOS_A_APROBAR === 1 ? '' : 's') + ' interno' + (d.REMITOS_A_APROBAR === 1 ? '' : 's') + ' a aprobar' : 'sin remitos internos a aprobar', 'var(--warn)', "STG_.est='REC';stGenPintar()") +
     '</div>';
-  h += '<div class="al mb3" style="font-size:12px">El stock sube <b>solo con remito</b>: del proveedor, o interno aprobado por un administrador. <b>Por recibir</b> = está en una factura de compra pero todavía no llegó el remito. <b>En aprobación</b> = hay un remito interno esperando que lo apruebe un administrador.</div>';
+  h += '<div class="al mb3" style="font-size:12px">El stock sube <b>solo con remito</b>: del proveedor, o interno aprobado por un administrador. <b>Por recibir</b> = está en una factura de compra pero todavía no llegó el remito. <b>En aprobación</b> = hay un remito interno esperando que lo apruebe un administrador. Las cubiertas y artículos de venta tienen stock <b>en cada sucursal</b>: cada venta descuenta de la sucursal donde se hace, y para pasar mercadería de una a otra se hace un <b>traspaso</b> (remito interno que aprueba un administrador).</div>';
   var lista = stgLista(), rubros = []; lista.forEach(function(x) { if (x.RUBRO && rubros.indexOf(x.RUBRO) === -1) rubros.push(x.RUBRO); }); rubros.sort();
   var chip = function(v, t) { return '<button class="btn btn-sm ' + (STG_.est === v ? 'btn-p' : 'btn-s') + '" onclick="STG_.est=\'' + v + '\';STG_.lim=150;stGenPintar()">' + t + '</button>'; };
   h += '<div class="card"><div class="card-hd" style="flex-wrap:wrap;gap:8px"><span style="display:flex;gap:6px">' +
     '<button class="btn ' + (STG_.vista === 'INS' ? 'btn-p' : 'btn-s') + '" onclick="STG_.vista=\'INS\';STG_.rubro=\'\';STG_.lim=150;stGenPintar()">🧪 Insumos de planta</button>' +
     '<button class="btn ' + (STG_.vista === 'ART' ? 'btn-p' : 'btn-s') + '" onclick="STG_.vista=\'ART\';STG_.rubro=\'\';STG_.lim=150;if(STG_.est===\'MOV\')STG_.est=\'\';stGenPintar()">🚗 Cubiertas y artículos de venta</button></span>' +
     '<button class="btn btn-sm btn-s" onclick="stGenCargar()">↻ Actualizar</button></div>' +
+    (STG_.vista === 'ART' ? '<div class="fbar" style="gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:12px">Sucursal:</b>' + ((STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS') ? '' : '<button class="btn btn-sm ' + (!STG_.suc ? 'btn-p' : 'btn-s') + '" onclick="STG_.suc=\'\';STG_.lim=150;stGenPintar()">Todas (por sucursal)</button>') + stgSucs().filter(function(s) { return !(STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS') || s.CODIGO === STG_.d.MI_SUC; }).map(function(s) { return '<button class="btn btn-sm ' + (STG_.suc === s.CODIGO ? 'btn-p' : 'btn-s') + '" onclick="STG_.suc=\'' + s.CODIGO + '\';STG_.lim=150;stGenPintar()">' + stgE(s.NOMBRE) + '</button>'; }).join('') + '</div>' : '') +
     '<div class="fbar" style="gap:8px;flex-wrap:wrap"><input id="stg-q" class="fi" style="max-width:280px" placeholder="Buscar por nombre o código…" value="' + stgE(STG_.q) + '" oninput="STG_.q=this.value;STG_.lim=150;stgTabla()"/>' +
     '<select class="fs" style="max-width:220px" onchange="STG_.rubro=this.value;STG_.lim=150;stgTabla()"><option value="">Todos los rubros</option>' + rubros.map(function(r) { return '<option' + (STG_.rubro === r ? ' selected' : '') + '>' + stgE(r) + '</option>'; }).join('') + '</select></div>' +
     '<div class="fbar" style="gap:6px;flex-wrap:wrap">' + (STG_.vista === 'INS' ? chip('MOV', 'Los que se usan') : '') + chip('', 'Todos') + chip('CON', 'Con stock') + chip('SIN', 'Sin stock') + chip('MIN', 'Bajo mínimo') + chip('REC', 'Por recibir') + chip('APR', 'En aprobación') + '</div>' +
@@ -7750,26 +7760,27 @@ function stGenPintar() {
 function stgTabla() {
   var box = $id('stg-tabla'); if (!box) return;
   var l = stgFiltrar(), ins = STG_.vista === 'INS', n = Math.min(l.length, STG_.lim);
-  var tv = l.reduce(function(s, x) { return s + (x.VALOR || 0); }, 0);
+  var tv = l.reduce(function(s, x) { return s + stgVal(x); }, 0), colSuc = !ins && !STG_.suc, sucs = colSuc ? stgSucs() : [];
   var h = '<div class="tdim" style="font-size:12px;padding:4px 2px">' + l.length + ' ítem' + (l.length === 1 ? '' : 's') + ' · valor del stock ' + stgP(tv) + (l.length > n ? ' · se muestran ' + n : '') + '</div>' +
-    '<div class="tw"><table style="font-size:12px"><thead><tr><th>' + (ins ? 'Insumo' : 'Artículo') + '</th><th>Rubro</th><th class="tr">Stock</th>' + (ins ? '' : '<th class="tr">Reservado</th><th class="tr">Disponible</th>') +
+    '<div class="tw"><table style="font-size:12px"><thead><tr><th>' + (ins ? 'Insumo' : 'Artículo') + '</th><th>Rubro</th><th class="tr">' + (ins ? 'Stock' : STG_.suc ? 'Stock ' + stgE(stgSucNom(STG_.suc)) : 'Stock total') + '</th>' + sucs.map(function(s) { return '<th class="tr" style="font-size:11px">' + stgE(s.NOMBRE.replace('SUCURSAL ', '')) + '</th>'; }).join('') + (ins ? '' : '<th class="tr">Reservado</th><th class="tr">Disponible</th>') +
     '<th class="tr">Mínimo</th><th class="tr">Por recibir</th><th class="tr">En aprobación</th><th class="tr">Costo u.</th><th class="tr">Valor</th><th>Última entrada</th><th></th></tr></thead><tbody>';
   for (var i = 0; i < n; i++) {
     var x = l[i], e = stgEstado(x), u = ins ? ' ' + stgE(x.UNIDAD) : '';
     var col = e === 'SIN' ? 'tred' : (e === 'MIN' ? 'twarn' : 'tgreen');
     h += '<tr><td><b>' + stgE(x.NOMBRE) + '</b><div class="tdim mono" style="font-size:10px">' + stgE(ins ? x.ID : (x.CODIGO || ('#' + x.ID))) + (x.MARCA ? ' · ' + stgE(x.MARCA) : '') + '</div></td>' +
       '<td style="font-size:11px">' + stgE(x.RUBRO) + '</td>' +
-      '<td class="mono tr ' + col + '" style="font-weight:700;white-space:nowrap">' + stgN(x.STOCK) + u + '</td>' +
-      (ins ? '' : '<td class="mono tr"' + (x.RES_OT ? ' style="color:#b45309;font-weight:700" title="Reservado para órdenes de taller: ' + stgE(x.RES_OT) + '"' : '') + '>' + (x.RESERVADO ? stgN(x.RESERVADO) : '—') + (x.RES_OT ? '<div style="font-size:10px;font-weight:400">' + stgE(x.RES_OT) + '</div>' : '') + '</td><td class="mono tr" style="font-weight:700">' + stgN(Math.max(0, x.STOCK - x.RESERVADO)) + '</td>') +
+      '<td class="mono tr ' + col + '" style="font-weight:700;white-space:nowrap">' + stgN(stgSt(x)) + u + '</td>' +
+      sucs.map(function(s) { var v = x.STOCK_SUC ? (x.STOCK_SUC[s.CODIGO] || 0) : (s.CODIGO === 'PLANTA' ? x.STOCK : 0); return '<td class="mono tr' + (v < 0 ? ' tred' : v ? '' : ' tdim') + '">' + (v ? stgN(v) : '—') + '</td>'; }).join('') +
+      (ins ? '' : '<td class="mono tr"' + (x.RES_OT ? ' style="color:#b45309;font-weight:700" title="Reservado para órdenes de taller: ' + stgE(x.RES_OT) + '"' : '') + '>' + (x.RESERVADO ? stgN(x.RESERVADO) : '—') + (x.RES_OT ? '<div style="font-size:10px;font-weight:400">' + stgE(x.RES_OT) + '</div>' : '') + '</td><td class="mono tr" style="font-weight:700">' + stgN(Math.max(0, stgSt(x) - x.RESERVADO)) + '</td>') +
       '<td class="mono tr tdim">' + (x.MINIMO ? stgN(x.MINIMO) : '—') + '</td>' +
       '<td class="mono tr"' + (x.POR_RECIBIR ? ' style="color:#1d4ed8;font-weight:700" title="' + stgE(x.DOCS.join(' / ')) + '"' : '') + '>' + (x.POR_RECIBIR ? stgN(x.POR_RECIBIR) + u : '—') + '</td>' +
       '<td class="mono tr"' + (x.EN_APROBACION ? ' style="color:#b45309;font-weight:700"' : '') + '>' + (x.EN_APROBACION ? stgN(x.EN_APROBACION) + u : '—') + '</td>' +
-      '<td class="mono tr">' + (x.COSTO ? stgP(x.COSTO) : '—') + '</td><td class="mono tr">' + (x.VALOR ? stgP(x.VALOR) : '—') + '</td>' +
+      '<td class="mono tr">' + (x.COSTO ? stgP(x.COSTO) : '—') + '</td><td class="mono tr">' + (stgVal(x) ? stgP(stgVal(x)) : '—') + '</td>' +
       '<td style="font-size:11px;white-space:nowrap">' + (x.ULT ? fmtD(x.ULT.FECHA) + ' · ' + stgN(x.ULT.CANT) + '<div class="tdim">' + stgE([x.ULT.REMITO ? 'Rem. ' + x.ULT.REMITO : '', x.ULT.DOC, x.ULT.PROV].filter(function(s) { return s; }).join(' · ')) + '</div>' : '<span class="tdim">—</span>') + '</td>' +
       '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver todos los movimientos" onclick="stgKardex(\'' + (ins ? 'INS' : 'ART') + '\',\'' + stgE(x.ID) + '\')"><i class="fas fa-history"></i></button>' +
       (ins ? '' : ' <button class="btn btn-xs btn-w" title="Stock mínimo" onclick="stEditarMinimo(\'' + stgE(x.ID) + '\',\'' + stgE(String(x.NOMBRE).replace(/'/g, '')) + '\',' + (x.MINIMO || 0) + ')"><i class="fas fa-cog"></i></button>') + '</td></tr>';
   }
-  if (!l.length) h += '<tr><td colspan="12" class="tc tdim" style="padding:16px">No hay ítems con ese filtro.</td></tr>';
+  if (!l.length) h += '<tr><td colspan="' + (12 + sucs.length) + '" class="tc tdim" style="padding:16px">No hay ítems con ese filtro.</td></tr>';
   h += '</tbody></table></div>' + (l.length > n ? '<div class="tc mt2"><button class="btn btn-s" onclick="STG_.lim+=300;stgTabla()">Ver más</button></div>' : '');
   box.innerHTML = h;
 }
@@ -7779,9 +7790,9 @@ async function stgKardex(tipo, id) {
   var r; try { r = await gsRun('gsST_Kardex', tipo, id); } catch (e) { $id('stg-kx').innerHTML = '<div class="al al-r">' + stgE(e.message) + '</div>'; return; }
   if (!r || !r.ok) { $id('stg-kx').innerHTML = '<div class="al al-r">' + stgE((r && r.error) || 'No se pudo') + '</div>'; return; }
   var u = tipo === 'INS' ? ' ' + stgE(x.UNIDAD || '') : '';
-  $id('stg-kx').innerHTML = '<div style="margin-bottom:8px">Stock ahora: <b>' + stgN(x.STOCK) + u + '</b>' + (x.POR_RECIBIR ? ' · por recibir <b style="color:#1d4ed8">' + stgN(x.POR_RECIBIR) + u + '</b> (' + stgE(x.DOCS.join(' / ')) + ')' : '') + (x.EN_APROBACION ? ' · en aprobación <b style="color:#b45309">' + stgN(x.EN_APROBACION) + u + '</b>' : '') + '</div>' +
-    (r.MOVS.length ? '<div class="tw" style="max-height:60vh"><table style="font-size:12px"><thead><tr><th>Fecha</th><th>Movimiento</th><th class="tr">Cantidad</th><th class="tr">Saldo</th><th>Comprobante</th><th>Usuario</th></tr></thead><tbody>' +
-    r.MOVS.map(function(m) { return '<tr style="' + (m.ANULADO ? 'opacity:.5;text-decoration:line-through' : '') + '"><td class="mono" style="white-space:nowrap">' + fmtD(m.FECHA) + '</td><td>' + stgE(m.QUE) + (m.ANULADO ? ' (anulado)' : '') + (m.OBS ? '<div class="tdim" style="font-size:10px">' + stgE(m.OBS) + '</div>' : '') + '</td>' +
+  $id('stg-kx').innerHTML = '<div style="margin-bottom:8px">Stock ahora: <b>' + stgN(x.STOCK) + u + '</b>' + (x.STOCK_SUC ? ' (' + stgSucs().map(function(s) { return stgE(s.NOMBRE.replace('SUCURSAL ', '')) + ' ' + stgN(x.STOCK_SUC[s.CODIGO] || 0); }).join(' · ') + ')' : '') + (x.POR_RECIBIR ? ' · por recibir <b style="color:#1d4ed8">' + stgN(x.POR_RECIBIR) + u + '</b> (' + stgE(x.DOCS.join(' / ')) + ')' : '') + (x.EN_APROBACION ? ' · en aprobación <b style="color:#b45309">' + stgN(x.EN_APROBACION) + u + '</b>' : '') + '</div>' +
+    (r.MOVS.length ? '<div class="tw" style="max-height:60vh"><table style="font-size:12px"><thead><tr><th>Fecha</th><th>Movimiento</th>' + (tipo === 'ART' ? '<th>Sucursal</th>' : '') + '<th class="tr">Cantidad</th><th class="tr">Saldo</th><th>Comprobante</th><th>Usuario</th></tr></thead><tbody>' +
+    r.MOVS.map(function(m) { return '<tr style="' + (m.ANULADO ? 'opacity:.5;text-decoration:line-through' : '') + '"><td class="mono" style="white-space:nowrap">' + fmtD(m.FECHA) + '</td><td>' + stgE(m.QUE) + (m.ANULADO ? ' (anulado)' : '') + (m.OBS ? '<div class="tdim" style="font-size:10px">' + stgE(m.OBS) + '</div>' : '') + '</td>' + (tipo === 'ART' ? '<td style="font-size:11px">' + stgE(m.SUC ? stgSucNom(m.SUC).replace('SUCURSAL ', '') : '') + '</td>' : '') +
       '<td class="mono tr ' + (m.CANT < 0 ? 'tred' : 'tgreen') + '">' + (m.CANT > 0 ? '+' : '') + stgN(m.CANT) + '</td><td class="mono tr" style="font-weight:700">' + stgN(m.SALDO) + '</td><td style="font-size:11px">' + stgE(m.DOC) + '</td><td style="font-size:11px">' + stgE(m.USUARIO) + '</td></tr>'; }).join('') +
     '</tbody></table></div>' + (r.TOTAL > r.MOVS.length ? '<div class="tdim" style="font-size:11px">Se muestran los últimos ' + r.MOVS.length + ' de ' + r.TOTAL + '.</div>' : '') : '<div class="tdim">Sin movimientos.</div>');
 }
@@ -7901,10 +7912,22 @@ async function stGuardarMinimo(idArt) {
 }
 
 // ── NUEVO REMITO ─────────────────────────────────────────────
-function stNuevoRemito() {
-  var articulos = window._stArticulos||[];
-  var artOpts = articulos.filter(function(a){ return a.TIPO_ARTICULO!=='SERVICIO'; })
-    .map(function(a){ return '<option value="'+a.ID_ARTICULO+'" data-nom="'+encodeURIComponent(a.NOMBRE_ARTICULO||'')+'" data-stock="'+(a.STOCK||0)+'">'+a.NOMBRE_ARTICULO+' [stock: '+(a.STOCK||0)+']</option>'; }).join('');
+// 07/12/2026: stock de un artículo en una sucursal (lo calcula el motor en Control de stock)
+function remStSuc(id, suc) {
+  var x = (STG_.d && STG_.d.ARTICULOS || []).filter(function(y){ return String(y.ID)===String(id); })[0];
+  if (x && x.STOCK_SUC) return x.STOCK_SUC[suc] || 0;
+  var a = (window._stArticulos||[]).filter(function(y){ return String(y.ID_ARTICULO)===String(id); })[0];
+  return suc==='PLANTA' && a ? (a.STOCK||0) : 0;
+}
+function remArtOpts(suc) {
+  return '<option value="">— Seleccionar —</option>'+(window._stArticulos||[]).filter(function(a){ return a.TIPO_ARTICULO!=='SERVICIO'; })
+    .map(function(a){ var st=remStSuc(a.ID_ARTICULO, suc); return '<option value="'+a.ID_ARTICULO+'" data-nom="'+encodeURIComponent(a.NOMBRE_ARTICULO||'')+'" data-stock="'+st+'">'+a.NOMBRE_ARTICULO+' [stock en '+stgSucNom(suc).replace('SUCURSAL ','')+': '+st+']</option>'; }).join('');
+}
+async function stNuevoRemito() {
+  if (!STG_.d || !STG_.d.ARTICULOS) { try { var g = await gsRun('gsST_General'); if (g && g.ok) STG_.d = g; } catch (eG) {} }
+  var mia = SES.suc && SES.suc!=='TODAS' ? SES.suc : '', suc0 = mia || 'PLANTA';
+  var sucOpts = stgSucs().filter(function(s){ return !mia || s.CODIGO===mia; }).map(function(s){ return '<option value="'+s.CODIGO+'"'+(s.CODIGO===suc0?' selected':'')+'>'+stgE(s.NOMBRE)+'</option>'; }).join('');
+  var artOpts = remArtOpts(suc0);
 
   showModal(
     '<div class="mh"><span class="mt">Remito interno (lo aprueba un administrador)</span><button class="mc" onclick="closeModal()">×</button></div>'+
@@ -7915,7 +7938,12 @@ function stNuevoRemito() {
     '<select id="rem-tipo" class="fs" onchange="remOnTipoChange()">'+
     '<option value="ENTRADA">ENTRADA (recepción mercadería)</option>'+
     '<option value="SALIDA">SALIDA (entrega mercadería)</option>'+
+    '<option value="TRASPASO">TRASPASO a otra sucursal</option>'+
     '</select></div></div>'+
+    '<div class="fr mb3">'+
+    '<div class="fg"><label class="fl" id="rem-suc-l">Sucursal *</label><select id="rem-suc" class="fs" onchange="remOnTipoChange(true)"'+(mia?' disabled':'')+'>'+sucOpts+'</select></div>'+
+    '<div class="fg" id="rem-dest-wrap" style="display:none"><label class="fl">Va a la sucursal *</label><select id="rem-dest" class="fs"></select></div>'+
+    '</div>'+
     '<div class="fr mb3">'+
     '<div class="fg"><label class="fl">Comprobante asociado</label><input id="rem-comp" class="fi" placeholder="Ej: Factura #00001-00000001 (opcional)"/></div>'+
     '<div class="fg"><label class="fl">Motivo *</label><input id="rem-obs" class="fi" placeholder="Ej: ajuste por conteo, devolución de cliente…"/></div>'+
@@ -7924,7 +7952,7 @@ function stNuevoRemito() {
     '<div class="fr mb3">'+
     '<div class="fg"><label class="fl">Artículo</label>'+
     '<select id="rem-art" class="fs">'+
-    '<option value="">— Seleccionar —</option>'+artOpts+'</select></div>'+
+    artOpts+'</select></div>'+
     '<div class="fg"><label class="fl">Cantidad *</label><input id="rem-cant" class="fi" type="number" min="1" value="1" style="max-width:100px"/></div>'+
     '<div class="fg" style="display:flex;align-items:flex-end"><button class="btn btn-p" onclick="remAgregarItem()"><i class="fas fa-plus"></i> Agregar</button></div>'+
     '</div>'+
@@ -7939,7 +7967,13 @@ function stNuevoRemito() {
   window._remItems = [];
 }
 
-function remOnTipoChange() { /* por ahora sin cambios visuales */ }
+function remOnTipoChange(cambioSuc) {
+  var tipo=$v('rem-tipo'), suc=$v('rem-suc')||'PLANTA', w=$id('rem-dest-wrap'), d=$id('rem-dest'), l=$id('rem-suc-l');
+  if (l) l.textContent = tipo==='TRASPASO' ? 'Sale de la sucursal *' : 'Sucursal *';
+  if (w) w.style.display = tipo==='TRASPASO' ? '' : 'none';
+  if (d) { var dv=d.value; d.innerHTML = stgSucs().filter(function(s){ return s.CODIGO!==suc; }).map(function(s){ return '<option value="'+s.CODIGO+'"'+(s.CODIGO===dv?' selected':'')+'>'+stgE(s.NOMBRE)+'</option>'; }).join(''); }
+  if (cambioSuc) { var a=$id('rem-art'); if (a) a.innerHTML = remArtOpts(suc); if (window._remItems && window._remItems.length) { window._remItems=[]; remRenderItems(); toast('Cambiaste la sucursal: volvé a cargar los artículos','b'); } }
+}
 
 function remAgregarItem() {
   var sel  = $id('rem-art');
@@ -7949,8 +7983,8 @@ function remAgregarItem() {
   var nom  = opt.dataset.nom ? decodeURIComponent(opt.dataset.nom) : sel.value;
   var stock= parseFloat(opt.dataset.stock)||0;
   var tipo = $v('rem-tipo');
-  if (tipo==='SALIDA' && cant>stock) {
-    toast('Stock insuficiente — disponible: '+stock,'r2'); return;
+  if ((tipo==='SALIDA'||tipo==='TRASPASO') && cant>stock) {
+    toast('Stock insuficiente en '+stgSucNom($v('rem-suc')||'PLANTA')+' — disponible: '+stock,'r2'); return;
   }
   if (!window._remItems) window._remItems=[];
   var ex = window._remItems.find(function(i){ return String(i.ID_ARTICULO)===String(sel.value); });
@@ -7979,7 +8013,8 @@ async function remGuardar() {
   if (String(obs).trim().length<5) { toast('Escribí el motivo del remito interno','r2'); $id('rem-obs').focus(); return; }
   _remGrabando=true;
   try {
-    var r = await gsRun('gsREM_Interno', { FECHA:$v('rem-fecha'), TIPO:tipo, MOTIVO:obs, COMP:$v('rem-comp'), ITEMS: window._remItems.map(function(i){ return { ID_ARTICULO:i.ID_ARTICULO, CANT:i.CANTIDAD }; }) });
+    if (tipo==='TRASPASO' && !$v('rem-dest')) { toast('Elegí a qué sucursal va la mercadería','r2'); return; }
+    var r = await gsRun('gsREM_Interno', { FECHA:$v('rem-fecha'), TIPO:tipo, SUCURSAL:$v('rem-suc')||'', SUC_DESTINO: tipo==='TRASPASO'?$v('rem-dest'):'', MOTIVO:obs, COMP:$v('rem-comp'), ITEMS: window._remItems.map(function(i){ return { ID_ARTICULO:i.ID_ARTICULO, CANT:i.CANTIDAD }; }) });
     if (!r||!r.ok) { toast((r&&r.error)||'No se pudo','r2'); return; }
     _mcDel('remitos_enc'); _mcDel('remitos_det');
     toast(r.NRO_REMITO+' cargado: falta que lo apruebe un administrador (todavía no movió el stock)','b');
@@ -8209,7 +8244,8 @@ async function stIngresarRemitoCompra(idCompra) {
       '<label class="rem-or"><input type="radio" name="rem-or" value="INTERNO" onchange="stRemOrigen()"> <b>📝 No vino remito</b><small>Se genera un remito interno desde la factura y lo aprueba un administrador</small></label></div>'+
       '<div class="al al-b mb3" style="font-size:12px" id="rem-or-txt">Cargá lo que llegó. Si llegó menos, poné la cantidad real: lo que falta queda pendiente.</div>'+
       '<div class="fr"><div class="fg mb3" id="rem-comp-nro-wrap"><label class="fl">N° Remito del Proveedor *</label><input id="rem-comp-nro" class="fi" placeholder="Ej: R-0001-00001234"/></div>'+
-      '<div class="fg mb3"><label class="fl">Fecha de recepción</label><input id="rem-comp-fecha" class="fi" type="date" value="'+fechaISO(new Date())+'"/></div></div>'+
+      '<div class="fg mb3"><label class="fl">Fecha de recepción</label><input id="rem-comp-fecha" class="fi" type="date" value="'+fechaISO(new Date())+'"/></div>'+
+      '<div class="fg mb3"><label class="fl">Entra al depósito de *</label><select id="rem-comp-dep" class="fs"'+(SES.suc&&SES.suc!=='TODAS'?' disabled':'')+'>'+stgSucs().filter(function(s){ return !(SES.suc&&SES.suc!=='TODAS') || s.CODIGO===SES.suc; }).map(function(s){ return '<option value="'+s.CODIGO+'"'+(s.CODIGO===((SES.suc&&SES.suc!=='TODAS')?SES.suc:'PLANTA')?' selected':'')+'>'+stgE(s.NOMBRE)+'</option>'; }).join('')+'</select></div></div>'+
       '<div class="fg mb3"><label class="fl" id="rem-comp-obs-l">Observación</label><input id="rem-comp-obs" class="fi" placeholder="Opcional..."/></div>'+
       '<div class="tw"><table style="font-size:12px"><thead><tr><th>Artículo</th><th class="tc">Comprado</th><th class="tc">Ya recibido</th><th class="tc">Recibe ahora</th></tr></thead><tbody>'+
       rows.join('')+'</tbody></table></div>'+
@@ -8236,7 +8272,7 @@ async function stRemAprobarCard() {
   if (!r || !r.ok || !r.REMITOS.length) { box.innerHTML=''; return; }
   box.innerHTML = '<div class="card mb4" style="border:2px solid var(--warn)"><div class="card-hd"><span class="card-title">📝 Remitos internos para aprobar</span><span class="badge b-warn">'+r.REMITOS.length+'</span></div><div class="card-body">'+
     '<div class="tdim mb2" style="font-size:12px">'+(r.PUEDE_APROBAR?'Al aprobar entra (o sale) del stock. Si se rechaza, no se mueve nada.':'Los aprueba un administrador. Hasta entonces no se mueve el stock.')+'</div>'+
-    r.REMITOS.map(function(x){ return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px"><div class="flex" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b class="mono">'+x.NRO_REMITO+'</b> · '+(x.TIPO==='SALIDA'?'Salida':'Entrada')+' · '+fmtD(x.FECHA)+(x.COMPRA?' · factura <b>'+x.COMPRA+'</b> de '+x.PROVEEDOR:' · remito interno')+'<div class="tdim" style="font-size:12px">Motivo: '+(x.OBS||'—')+' · cargó '+(x.USUARIO||'—')+'</div></div>'+
+    r.REMITOS.map(function(x){ return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px"><div class="flex" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b class="mono">'+x.NRO_REMITO+'</b> · '+(x.TIPO_COMP==='TRASPASO'?'Traspaso de <b>'+stgE(stgSucNom(x.SUCURSAL||'PLANTA'))+'</b> a <b>'+stgE(stgSucNom(x.SUC_DESTINO||''))+'</b>':(x.TIPO==='SALIDA'?'Salida':'Entrada')+' · '+stgE(stgSucNom(x.SUCURSAL||'PLANTA')))+' · '+fmtD(x.FECHA)+(x.COMPRA?' · factura <b>'+x.COMPRA+'</b> de '+x.PROVEEDOR:(x.TIPO_COMP==='TRASPASO'?'':' · remito interno'))+'<div class="tdim" style="font-size:12px">Motivo: '+(x.OBS||'—')+' · cargó '+(x.USUARIO||'—')+'</div></div>'+
       (r.PUEDE_APROBAR?'<div class="flex gap2"><button class="btn btn-g btn-sm" onclick="stRemAprobar('+x.ID_REMITO+',true)">✓ Aprobar</button><button class="btn btn-d btn-sm" onclick="stRemAprobar('+x.ID_REMITO+',false)">✗ Rechazar</button></div>':'<span class="badge b-warn">Esperando aprobación</span>')+'</div>'+
       '<div style="font-size:12px;margin-top:6px">'+x.ITEMS.map(function(i){ return i.CANT+' × '+i.NOMBRE; }).join('<br>')+'</div></div>'; }).join('')+'</div></div>';
 }
@@ -8261,11 +8297,11 @@ async function stConfirmarRemitoCompra(idCompra, nDets) {
   _stRecibiendo=true; var b=$id('rem-comp-ok'); if(b) b.disabled=true;
   try {
     var org = (document.querySelector('input[name="rem-or"]:checked')||{}).value||'PROVEEDOR';
-    var r = await gsRun('gsCOMP_Recibir', String(idCompra), $v('rem-comp-nro'), $v('rem-comp-obs'), items, $v('rem-comp-fecha'), org);
+    var r = await gsRun('gsCOMP_Recibir', String(idCompra), $v('rem-comp-nro'), $v('rem-comp-obs'), items, $v('rem-comp-fecha'), org, $v('rem-comp-dep')||'');
     if (!r || !r.ok) { toast((r&&r.error)||'No se pudo registrar','r2'); return; }
     ['compras_enc','compras_det','remitos_enc','remitos_det','stock_movimientos','bd_articulos','m_insumos'].forEach(function(k){_mcDel(k);});
     if (r.PENDIENTE_APROBACION) toast(r.NRO_REMITO+' — Remito interno cargado: falta que lo apruebe un administrador (todavía no entra al stock)','b');
-    else toast(r.NRO_REMITO+' — Recepción confirmada ('+(r.ESTADO_RECEPCION==='RECIBIDO'?'completa':'parcial')+') ✓','g');
+    else toast(r.NRO_REMITO+' — Recepción confirmada ('+(r.ESTADO_RECEPCION==='RECIBIDO'?'completa':'parcial')+')'+(r.DEPOSITO?' en '+stgSucNom(r.DEPOSITO):'')+' ✓','g');
     closeModal();
     if (typeof stRefreshPendientes==='function') stRefreshPendientes();
     if (typeof stRefreshRemitos==='function') stRefreshRemitos();
