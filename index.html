@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612072306';
+var EMA_BUILD = '202612072334';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -1886,6 +1886,7 @@ document.addEventListener('touchstart', function() { if (Date.now() - EMA_ULT_CH
 // A cada grilla (.tw con una tabla) se le agrega arriba un botón que saca la grilla tal como se ve (con el filtro puesto),
 // con el título de la pantalla, la fecha y el logo. Se hace en un solo lugar para que aparezca en todas las pantallas.
 function gridTitulo_(tw) {
+  if (tw.dataset && tw.dataset.titulo) return tw.dataset.titulo;
   var card = tw.closest('.card'), t = '';
   if (card) { var ct = card.querySelector('.card-title, .ct, h3, h2'); if (ct) t = ct.textContent.trim(); }
   var pg = tw.closest('[id^="page-"]'), pt = pg ? pg.querySelector('.page-title, h1, h2') : null;
@@ -7762,7 +7763,7 @@ function stgTabla() {
   var l = stgFiltrar(), ins = STG_.vista === 'INS', n = Math.min(l.length, STG_.lim);
   var tv = l.reduce(function(s, x) { return s + stgVal(x); }, 0), colSuc = !ins && !STG_.suc, sucs = colSuc ? stgSucs() : [];
   var h = '<div class="tdim" style="font-size:12px;padding:4px 2px">' + l.length + ' ítem' + (l.length === 1 ? '' : 's') + ' · valor del stock ' + stgP(tv) + (l.length > n ? ' · se muestran ' + n : '') + '</div>' +
-    '<div class="tw"><table style="font-size:12px"><thead><tr><th>' + (ins ? 'Insumo' : 'Artículo') + '</th><th>Rubro</th><th class="tr">' + (ins ? 'Stock' : STG_.suc ? 'Stock ' + stgE(stgSucNom(STG_.suc)) : 'Stock total') + '</th>' + sucs.map(function(s) { return '<th class="tr" style="font-size:11px">' + stgE(s.NOMBRE.replace('SUCURSAL ', '')) + '</th>'; }).join('') + (ins ? '' : '<th class="tr">Reservado</th><th class="tr">Disponible</th>') +
+    '<div class="tw" data-titulo="' + stgE('Stock · ' + (ins ? 'Insumos de planta' : 'Cubiertas y artículos de venta · ' + (STG_.suc ? stgSucNom(STG_.suc) : 'todas las sucursales'))) + '"><table style="font-size:12px"><thead><tr><th>' + (ins ? 'Insumo' : 'Artículo') + '</th><th>Rubro</th><th class="tr">' + (ins ? 'Stock' : STG_.suc ? 'Stock ' + stgE(stgSucNom(STG_.suc)) : 'Stock total') + '</th>' + sucs.map(function(s) { return '<th class="tr" style="font-size:11px">' + stgE(s.NOMBRE.replace('SUCURSAL ', '')) + '</th>'; }).join('') + (ins ? '' : '<th class="tr">Reservado</th><th class="tr">Disponible</th>') +
     '<th class="tr">Mínimo</th><th class="tr">Por recibir</th><th class="tr">En aprobación</th><th class="tr">Costo u.</th><th class="tr">Valor</th><th>Última entrada</th><th></th></tr></thead><tbody>';
   for (var i = 0; i < n; i++) {
     var x = l[i], e = stgEstado(x), u = ins ? ' ' + stgE(x.UNIDAD) : '';
@@ -10794,7 +10795,7 @@ function pcAyudaClave() {
 function pcCerrarVista() { var v = $id('pc-vista'); if (v) v.remove(); }
 function pcEncImp(titulo, nro, sub) {
   var logo = (window.EMA_CONFIG && EMA_CONFIG.logo_b64) || 'https://sistema.vulcantreadsrl.com.ar/logo_vulcan.jpg?v=4';
-  return '<div class="enc"><div style="display:flex;gap:12px;align-items:center"><img src="' + logo + '" crossorigin="anonymous" style="height:62px;border-radius:6px"/><div><h1>' + pcEsc(titulo) + '</h1><div class="emp">VULCAN TREAD NEUMÁTICOS S.R.L. · Salta</div></div></div><div style="text-align:right"><div style="font-size:20px;font-weight:700">' + pcEsc(nro) + '</div>' + (sub ? '<div class="emp" style="font-weight:600">' + pcEsc(sub) + '</div>' : '') + '<div class="emp">Impreso ' + fmtD(Date.now()) + '</div></div></div>';
+  return '<div class="enc"><div style="display:flex;gap:12px;align-items:center"><img src="' + logo + '" crossorigin="anonymous" style="height:62px;border-radius:6px"/><div><h1>' + pcEsc(titulo) + '</h1><div class="emp">VULCAN TREAD NEUMÁTICOS S.R.L. · CUIT 30-71937385-9</div></div></div><div style="text-align:right"><div style="font-size:20px;font-weight:700">' + pcEsc(nro) + '</div>' + (sub ? '<div class="emp" style="font-weight:600">' + pcEsc(sub) + '</div>' : '') + '<div class="emp">Impreso ' + fmtD(Date.now()) + '</div></div></div>';
 }
 // N° de la orden de trabajo: si se cargó con la boleta de papel, el número que conoce el cliente es el de la boleta
 function pcOTPrin(o) { return o && o.NRO_MANUAL ? 'Boleta N° ' + o.NRO_MANUAL : (o ? o.NRO : ''); }
