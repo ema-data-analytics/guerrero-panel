@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "stk071220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "stk071220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -19483,6 +19483,8 @@ var BI_EST = { EN_USO: ['bi-g', 'En uso'], ROTO: ['bi-o', 'Roto'], BAJA: ['bi-x'
 function biBadge(e) { var x = BI_EST[e] || ['bi-x', e || '—']; return '<span class="bi-bd ' + x[0] + '">' + pcEsc(x[1]) + '</span>'; }
 function biPuede(acc) { return typeof tienePermiso === 'function' ? tienePermiso('STOCK', acc) : true; }
 function biFH(ms) { if (!ms) return '—'; var d = new Date(+ms); return fmtD(d) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+// 07/12/2026: el usuario de una sucursal solo ve y maneja lo de su sucursal (igual que el stock)
+function biSucsV() { var d = BI_.d; return d.MI_SUC ? d.SUCURSALES.filter(function(s) { return s.ID === d.MI_SUC; }) : d.SUCURSALES; }
 function biBien(id) { return ((BI_.d && BI_.d.BIENES) || []).filter(function(b) { return b.ID === Number(id); })[0]; }
 function biTipoNom(t) { return (BI_.d && BI_.d.TIPOS && BI_.d.TIPOS[t]) || t; }
 function biLogo() { return (window.EMA_CONFIG && EMA_CONFIG.logo_b64) || 'https://sistema.vulcantreadsrl.com.ar/logo_vulcan.jpg?v=4'; }
@@ -19515,11 +19517,12 @@ function biFiltrados() {
   });
 }
 function biLista() {
-  var b = $id('bi-body'); if (!b) return; var d = BI_.d, L = biFiltrados(), ag = biPuede('AGREGAR'), an = biPuede('ANULAR');
-  var res = d.SUCURSALES.map(function(s) { var xs = d.BIENES.filter(function(x) { return x.ID_SUCURSAL === s.ID && x.ESTADO !== 'BAJA'; }); return '<div>' + pcEsc(s.NOMBRE) + '<b>' + xs.length + ' bien' + (xs.length === 1 ? '' : 'es') + '</b><span class="tdim">' + xs.reduce(function(a, x) { return a + x.CANTIDAD; }, 0) + ' unidades</span></div>'; }).join('');
+  var b = $id('bi-body'); if (!b) return; var d = BI_.d; if (d.MI_SUC) BI_.lugar = String(d.MI_SUC);
+  var L = biFiltrados(), ag = biPuede('AGREGAR'), an = biPuede('ANULAR'), sucV = biSucsV();
+  var res = sucV.map(function(s) { var xs = d.BIENES.filter(function(x) { return x.ID_SUCURSAL === s.ID && x.ESTADO !== 'BAJA'; }); return '<div>' + pcEsc(s.NOMBRE) + '<b>' + xs.length + ' bien' + (xs.length === 1 ? '' : 'es') + '</b><span class="tdim">' + xs.reduce(function(a, x) { return a + x.CANTIDAD; }, 0) + ' unidades</span></div>'; }).join('');
   var h = '<div class="bi-res">' + res + '</div>' +
     '<div class="flex gap2 mb3" style="flex-wrap:wrap">' + (ag ? '<button class="btn btn-p" onclick="biForm()">＋ Agregar herramienta o mueble</button><button class="btn btn-s" onclick="biTrasForm()">🚚 Llevar a otro lugar (con firma)</button>' : '') + '<button class="btn btn-s" onclick="biImpLista()">🖨 Imprimir listado para controlar</button></div>' +
-    '<div class="bi-fil"><select class="fs" onchange="BI_.lugar=this.value;biLista()"><option value="">Todos los lugares</option>' + d.SUCURSALES.map(function(s) { return '<option value="' + s.ID + '"' + (String(BI_.lugar) === String(s.ID) ? ' selected' : '') + '>' + pcEsc(s.NOMBRE) + '</option>'; }).join('') + '</select>' +
+    '<div class="bi-fil"><select class="fs"' + (d.MI_SUC ? ' disabled' : '') + ' onchange="BI_.lugar=this.value;biLista()">' + (d.MI_SUC ? '' : '<option value="">Todos los lugares</option>') + sucV.map(function(s) { return '<option value="' + s.ID + '"' + (String(BI_.lugar) === String(s.ID) ? ' selected' : '') + '>' + pcEsc(s.NOMBRE) + '</option>'; }).join('') + '</select>' +
     '<select class="fs" onchange="BI_.tipo=this.value;biLista()"><option value="">Todos los tipos</option>' + Object.keys(d.TIPOS).map(function(k) { return '<option value="' + k + '"' + (BI_.tipo === k ? ' selected' : '') + '>' + pcEsc(d.TIPOS[k]) + '</option>'; }).join('') + '</select>' +
     '<input class="fi" id="bi-q" style="flex:1 1 220px" placeholder="Buscar: código, nombre, marca, quién lo tiene…" value="' + pcEsc(BI_.q) + '" oninput="BI_.q=this.value;clearTimeout(BI_.tq);BI_.tq=setTimeout(function(){biLista();var i=$id(\'bi-q\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)">' +
     '<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox"' + (BI_.bajas ? ' checked' : '') + ' onchange="BI_.bajas=this.checked;biLista()"> ver dados de baja</label></div>';
@@ -19536,7 +19539,7 @@ function biLista() {
 // ── Alta / edición ──
 function biForm(id) {
   var x = id ? biBien(id) : null, d = BI_.d; BI_.foto = '';
-  var lug = x ? '<div class="fi" style="background:#f8fafc">' + pcEsc(x.LUGAR) + ' <span class="tdim" style="font-size:12px">(para cambiarlo se hace un traslado con firma)</span></div>' : uiBusca('bi-lug', { opciones: d.SUCURSALES.map(function(s) { return { v: String(s.ID), t: s.NOMBRE }; }), sel: [String(BI_.lugar || (d.SUCURSALES[0] || {}).ID || '')], obligatorio: true });
+  var lug = x ? '<div class="fi" style="background:#f8fafc">' + pcEsc(x.LUGAR) + ' <span class="tdim" style="font-size:12px">(para cambiarlo se hace un traslado con firma)</span></div>' : uiBusca('bi-lug', { opciones: biSucsV().map(function(s) { return { v: String(s.ID), t: s.NOMBRE }; }), sel: [String(d.MI_SUC || BI_.lugar || (d.SUCURSALES[0] || {}).ID || '')], obligatorio: true });
   showModal('<div class="mh"><span class="mt">' + (x ? '✏ ' + pcEsc(x.CODIGO) + ' · ' + pcEsc(x.NOMBRE) : '＋ Agregar herramienta o mueble') + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
     '<label class="fl">Qué es *</label><input class="fi" id="bi-nom" style="width:100%" placeholder="Ej.: Juego de pinzas 4 piezas, Silla negra, Exhibidor amarillo" value="' + pcEsc(x ? x.NOMBRE : '') + '">' +
     '<label class="fl mt2">Tipo *</label>' + uiBusca('bi-tipo', { opciones: Object.keys(d.TIPOS).map(function(k) { return { v: k, t: d.TIPOS[k] }; }), sel: [x ? x.TIPO : ''], obligatorio: true }) +
@@ -19591,11 +19594,11 @@ function biHist(id) {
 // ── Traslado con firma de quien recibe ──
 function biTrasForm(desde) {
   var d = BI_.d; if (d.SUCURSALES.length < 2) { toast('Hace falta más de un lugar', 'r2'); return; }
-  BI_.tDesde = desde || BI_.tDesde || String(d.SUCURSALES[0].ID);
+  BI_.tDesde = d.MI_SUC ? String(d.MI_SUC) : (desde || BI_.tDesde || String(d.SUCURSALES[0].ID));
   var hasta = d.SUCURSALES.filter(function(s) { return String(s.ID) !== String(BI_.tDesde); });
   var L = d.BIENES.filter(function(x) { return String(x.ID_SUCURSAL) === String(BI_.tDesde) && x.ESTADO !== 'BAJA'; });
   showModal('<div class="mh"><span class="mt">🚚 Llevar a otro lugar</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
-    '<label class="fl">Sale de</label><select class="fs" style="width:100%;min-height:44px;font-size:15px" onchange="biTrasForm(this.value)">' + d.SUCURSALES.map(function(s) { return '<option value="' + s.ID + '"' + (String(s.ID) === String(BI_.tDesde) ? ' selected' : '') + '>' + pcEsc(s.NOMBRE) + '</option>'; }).join('') + '</select>' +
+    '<label class="fl">Sale de</label><select class="fs" style="width:100%;min-height:44px;font-size:15px"' + (d.MI_SUC ? ' disabled' : '') + ' onchange="biTrasForm(this.value)">' + biSucsV().map(function(s) { return '<option value="' + s.ID + '"' + (String(s.ID) === String(BI_.tDesde) ? ' selected' : '') + '>' + pcEsc(s.NOMBRE) + '</option>'; }).join('') + '</select>' +
     '<label class="fl mt2">Va a *</label>' + uiBusca('bi-hasta', { opciones: hasta.map(function(s) { return { v: String(s.ID), t: s.NOMBRE }; }), sel: hasta.length === 1 ? [String(hasta[0].ID)] : [], obligatorio: true }) +
     '<div class="flex gap2 mt2" style="align-items:center;flex-wrap:wrap"><label class="fl" style="margin:0">Tildá lo que se lleva *</label>' + (L.length ? '<button class="btn btn-s btn-xs" onclick="document.querySelectorAll(\'.bi-tck\').forEach(function(c){c.checked=true})">Tildar todo</button><button class="btn btn-s btn-xs" onclick="document.querySelectorAll(\'.bi-tck\').forEach(function(c){c.checked=false})">Destildar</button>' : '') + '</div>' +
     '<div style="max-height:300px;overflow:auto;margin-top:6px">' + (L.length ? L.map(function(x) { return '<label class="bi-pick"><input type="checkbox" class="bi-tck" value="' + x.ID + '"><span><b>' + pcEsc(x.CODIGO) + '</b> · ' + pcEsc(x.NOMBRE) + (x.CANTIDAD !== 1 ? ' · <b>×' + x.CANTIDAD + '</b>' : '') + (x.MARCA ? ' <span class="tdim">(' + pcEsc(x.MARCA) + ')</span>' : '') + '</span></label>'; }).join('') : '<div class="al">No hay nada cargado en este lugar.</div>') + '</div>' +
