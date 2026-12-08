@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612072355';
+var EMA_BUILD = '202612080830';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -27301,7 +27301,7 @@ function audHtml() {
         '<div id="aud-clave-est" style="font-size:12.5px;color:#475569;margin:4px 0 8px"></div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="aud-clave" type="password" autocomplete="off" class="form-control" style="flex:1;min-width:220px" placeholder="Pegá acá tu clave de Google">' +
         '<button class="btn btn-s" id="aud-clave-ok"><i class="fas fa-save"></i> Guardar clave</button><button class="btn btn-s" id="aud-clave-borrar"><i class="fas fa-trash"></i> Borrar</button></div>' +
-        '<div style="font-size:12px;color:#64748b;margin-top:8px">Cómo sacarla: entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con tu cuenta de Google → <b>Crear clave de API</b> → copiala con el botón de copiar y pegala acá. Queda guardada solo en este navegador. El audio se manda a Google para pasarlo a texto.</div>' +
+        '<div style="font-size:12px;color:#64748b;margin-top:8px">Cómo sacarla: entrá a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> con tu cuenta de Google → <b>Crear clave de API</b> → copiala con el botón de copiar y pegala acá. Queda guardada en el sistema: sirve para todos los usuarios y no se pierde al reiniciar la computadora. El audio se manda a Google para pasarlo a texto.</div>' +
       '</div>' +
       '<div id="aud-aviso" style="display:none;margin-top:12px;padding:9px 12px;border:1px solid;border-radius:8px;font-size:13px"></div>' +
       '<div id="aud-barra-w" style="display:none;margin-top:10px"><div style="font-size:12px;color:#475569" id="aud-barra-t"></div><div style="height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:4px"><div id="aud-barra" style="height:100%;width:0;background:#2563eb;transition:width .2s"></div></div></div>' +
@@ -27326,8 +27326,9 @@ function audEnganchar(el) {
   el.querySelector('#aud-bajar').onclick = audBajar;
   el.querySelector('#aud-limpiar').onclick = function() { if (AUD_.ocupado) { audAviso('Esperá que termine el audio que se está pasando.'); return; } AUD_.items = []; AUD_.cola = []; audPintarLista(); audAviso(''); };
   var sel = el.querySelector('#aud-modelo');
-  el.querySelector('#aud-clave-ok').onclick = function() { var v = String(el.querySelector('#aud-clave').value || '').trim(); v = v.replace(/\s+/g, ''); if (v.length < 20) { audAviso('La clave está incompleta. Copiala entera desde aistudio.google.com/apikey (botón de copiar al lado de la clave).', true); return; } audClaveSet(v); el.querySelector('#aud-clave').value = ''; audClaveEstado(); AUD_.items = AUD_.items.filter(function(x) { return !x.sinClave; }); audPintarLista(); audAviso('Clave guardada. Ya podés arrastrar los audios.'); };
-  el.querySelector('#aud-clave-borrar').onclick = function() { audClaveSet(''); audClaveEstado(); };
+  el.querySelector('#aud-clave-ok').onclick = function() { var v = String(el.querySelector('#aud-clave').value || '').trim(); v = v.replace(/\s+/g, ''); if (v.length < 20) { audAviso('La clave está incompleta. Copiala entera desde aistudio.google.com/apikey (botón de copiar al lado de la clave).', true); return; } var bt = this; bt.disabled = true; audClaveSet(v).then(function() { el.querySelector('#aud-clave').value = ''; audClaveEstado(); AUD_.items = AUD_.items.filter(function(x) { return !x.sinClave; }); audPintarLista(); audAviso('Clave guardada en el sistema. Ya podés arrastrar los audios; no hace falta ponerla de nuevo.'); }, function(e) { audAviso('No se pudo guardar la clave: ' + String((e && e.message) || e).replace(/^PERMISO: /, ''), true); }).then(function() { bt.disabled = false; }); };
+  el.querySelector('#aud-clave-borrar').onclick = function() { audClaveSet('').then(function() { audClaveEstado(); audAviso('Clave borrada del sistema.'); }, function(e) { audAviso('No se pudo borrar: ' + String((e && e.message) || e).replace(/^PERMISO: /, ''), true); }); };
+  if (typeof loadConfig === 'function') loadConfig(false).then(function() { audClaveEstado(); }, function() {});
   audClaveEstado();
   sel.addEventListener('change', audClaveEstado);
   sel.onchange = function() { if (sel.value === 'mejor' && AUD_.gpu === false) { audAviso('Esta computadora no tiene placa de video disponible para el modo "Muy bueno": se usa "Bueno".'); sel.value = 'bueno'; } };
@@ -27468,19 +27469,36 @@ function audBajar() {
   document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
-// ── Modo Google (Gemini): rápido, no carga la computadora. La clave queda solo en el navegador de quien la pone. ──
+// ── Modo Google (Gemini): rápido, no carga la computadora. La clave queda guardada en el sistema (configuración general, 08/12/2026): sirve para todos y no se pierde al reiniciar. ──
 (function() { try { var st = document.createElement('style'); st.textContent = '.aud-led{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px #22c55e;animation:audled 1s infinite;margin-right:2px}@keyframes audled{0%,100%{opacity:1}50%{opacity:.2}}'; document.head.appendChild(st); } catch (x) {} })();
 function audPct(it) { var est = Math.max(8, (it.dur || 60) * 0.35); return Math.min(95, Math.round((Date.now() - it.t0) / 1000 / est * 100)); }
 setInterval(function() { AUD_.items.forEach(function(it) { if (it.listo || it.err || !it.t0) return; var e = document.getElementById('aud-seg-' + it.n); if (e) e.textContent = Math.round((Date.now() - it.t0) / 1000) + ' s'; var b = document.getElementById('aud-pb-' + it.n); if (b) b.style.width = audPct(it) + '%'; }); }, 1000);
 var AUD_G_ = { activos: 0, max: 3, modelos: null, clave: '', corteMs: 45000 };
-function audClave() { var v = ''; try { v = localStorage.getItem('ema_aud_clave_google') || ''; } catch (x) {} return v || AUD_G_.clave || ''; }
-function audClaveSet(v) { AUD_G_.clave = v || ''; try { if (v) localStorage.setItem('ema_aud_clave_google', v); else localStorage.removeItem('ema_aud_clave_google'); localStorage.removeItem('ema_aud_modelo_google'); } catch (x) {} AUD_G_.modelos = null; }
+function audClaveSis() { return String((typeof EMA_CONFIG !== 'undefined' && EMA_CONFIG && EMA_CONFIG.aud_clave_google) || ''); }
+function audClaveLocal() { var v = ''; try { v = localStorage.getItem('ema_aud_clave_google') || ''; } catch (x) {} return v; }
+function audClave() { return audClaveSis() || audClaveLocal() || AUD_G_.clave || ''; }
+function audPuedeGuardarClave() { return tienePermiso('CONFIGURACION', 'EDITAR') || tienePermiso('CONFIGURACION', 'AGREGAR'); }
+// Guarda (o borra) la clave en la configuración del sistema; devuelve una promesa
+function audClaveSet(v) {
+  v = v || '';
+  return gsRun('gsSaveConfig', 'aud_clave_google', v).then(function(r) {
+    if (r && r.ok === false) throw new Error(r.error || 'No se pudo guardar');
+    if (typeof EMA_CONFIG !== 'undefined' && EMA_CONFIG) { EMA_CONFIG.aud_clave_google = v; try { localStorage.setItem('ema_config', JSON.stringify(EMA_CONFIG)); } catch (x) {} }
+    AUD_G_.clave = v;
+    try { localStorage.removeItem('ema_aud_clave_google'); localStorage.removeItem('ema_aud_modelo_google'); } catch (x) {}
+    AUD_G_.modelos = null;
+  });
+}
 function audClaveEstado() {
   var w = document.getElementById('aud-clave-w'), e = document.getElementById('aud-clave-est'), sel = document.getElementById('aud-modelo');
   if (!w) return;
   w.style.display = sel && sel.value === 'google' ? '' : 'none';
   var k = audClave();
-  e.innerHTML = k ? '✅ Clave guardada (termina en …' + audEsc(k.slice(-4)) + '). Si querés cambiarla, pegá la nueva y guardá.' : '⚠ Todavía no hay clave en este navegador.';
+  var enSis = !!audClaveSis(), puede = audPuedeGuardarClave();
+  e.innerHTML = enSis ? '✅ Clave guardada en el sistema (termina en …' + audEsc(k.slice(-4)) + '): sirve para todos los usuarios y en cualquier computadora.' + (puede ? ' Si querés cambiarla, pegá la nueva y guardá.' : '')
+    : k ? '⚠ Hay una clave solo en este navegador (termina en …' + audEsc(k.slice(-4)) + ').' + (puede ? ' Tocá «Guardar clave» con la clave pegada para dejarla en el sistema.' : ' Pedile a un administrador que la guarde en el sistema.')
+    : '⚠ Todavía no hay clave en el sistema.' + (puede ? '' : ' La pone un administrador (Sistema › Audios a texto).');
+  var fila = document.getElementById('aud-clave'); if (fila) { var bx = fila.parentElement; if (bx) bx.style.display = puede ? '' : 'none'; }
 }
 function audMime(f) {
   var n = String(f.name || '').toLowerCase(), t = String(f.type || '');
