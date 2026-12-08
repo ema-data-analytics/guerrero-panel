@@ -22056,7 +22056,7 @@ async function renderEgresos() {
   if (!el) return;
   var hoy = new Date(), d0 = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1)), d1 = fechaISO(hoy);
   el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-chart-pie" style="color:var(--accent)"></i> Egresos</div><div class="page-sub">TODOS LOS GASTOS DE LA EMPRESA, POR SEPARADO Y EN RESUMEN</div></div>' +
-    '<div class="flex gap2 no-print"><button class="btn btn-s" onclick="pcAyuda(\'egresos\')"><i class="fas fa-question-circle"></i> Ayuda</button><button class="btn btn-excel" id="eg-xls" onclick="egExcel()"><i class="fas fa-file-excel"></i> Excel</button><button class="btn btn-s" onclick="egImprimir()"><i class="fas fa-print"></i> Imprimir / PDF</button></div></div>' +
+    '<div class="flex gap2 no-print"><button class="btn btn-s" onclick="pcAyuda(\'egresos\')"><i class="fas fa-question-circle"></i> Ayuda</button><button class="btn btn-excel" id="eg-xls" onclick="egExcel()"><i class="fas fa-file-excel"></i> Excel</button><button class="btn btn-s" id="eg-imp-res" onclick="egImprimirResumen()" title="Una hoja: lo que hay que saber a primera vista, por sucursal"><i class="fas fa-chart-pie"></i> Resumen</button><button class="btn btn-s" id="eg-imp-det" onclick="egImprimirDetalle()" title="Cada gasto y cada carga, renglón por renglón, por sucursal"><i class="fas fa-list"></i> Detalle</button></div></div>' +
     '<div class="content">' +
     '<div class="card mb4 no-print" id="eg-filtros"><div class="card-body"><div class="fr" style="align-items:end;flex-wrap:wrap">' +
     '<div class="fg" style="margin-bottom:0"><label class="fl">Desde</label><input id="eg-d" class="fi" type="date" value="' + d0 + '"/></div>' +
@@ -22212,7 +22212,106 @@ function egExcel() {
   EGR_.q = qAnt;
   XLSX.writeFile(wb, 'EGRESOS_' + $v('eg-d') + '_al_' + $v('eg-h') + '.xlsx');
 }
-function egImprimir() {
+// 07/12/2026 (Anibal): el informe de Egresos son los gastos que NO van por orden de pago (gastos, combustible, sueldos y adelantos).
+// Dos impresiones: RESUMEN (tablero de una hoja, lo que se quiere saber a primera vista) y DETALLE (renglón por renglón), siempre separado por sucursal.
+var EG_SUCS = [['PLANTA', 'Planta'], ['GUEMES', 'Güemes'], ['SALTA', 'Salta']];
+function egSucNom(c) { for (var i = 0; i < EG_SUCS.length; i++) if (EG_SUCS[i][0] === c) return EG_SUCS[i][1]; return c || 'Planta'; }
+function egR2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+// Junta los renglones de egresos (sin compras ni pagos a proveedores) con su sucursal
+function egRenglones() {
+  var R = EGR_.d.R, L = [];
+  (R.GASTOS.ITEMS || []).forEach(function(x) { L.push({ R: 'GASTOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, TIPO: x.TIPO, SUBTIPO: x.SUBTIPO, DESC: x.DESC, PROV: x.PROV, CPB: x.CPB, CAJA: x.CAJA, IMPUTA: x.IMPUTA, IMPORTE: egR2(x.IMPORTE) }); });
+  (R.COMBUSTIBLE.ITEMS || []).forEach(function(x) { L.push({ R: 'COMBUSTIBLE', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, VEH: x.VEH, CHOFER: x.CHOFER, LITROS: x.LITROS, PXL: x.PXL, KM: x.KM, LUGAR: x.LUGAR, CPB: x.CPB, CAJA: x.CAJA, IMPORTE: egR2(x.TOTAL) }); });
+  var S = R.SUELDOS || {};
+  if (!S.OCULTO) {
+    (S.ITEMS || []).forEach(function(x) { L.push({ R: 'SUELDOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, EMP: x.EMP, DESC: 'Sueldo ' + (x.PERIODO || ''), CAJA: x.CAJA, IMPORTE: egR2(x.BRUTO) }); });
+    (S.ADELANTOS_ITEMS || []).forEach(function(x) { L.push({ R: 'SUELDOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, EMP: x.EMP, DESC: 'Adelanto' + (x.OBS ? ' · ' + x.OBS : ''), CAJA: x.CAJA, IMPORTE: egR2(x.IMPORTE), ADEL: 1 }); });
+  }
+  return L;
+}
+function egSumaR(L, f) { return egR2(L.reduce(function(s, x) { return s + (f(x) ? x.IMPORTE : 0); }, 0)); }
+function egCss() {
+  return '<style>' +
+    '.eg-h{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:12px}' +
+    '.eg-h img{height:50px;background:#fff;border-radius:8px;padding:4px}.eg-h .t{font-size:22px;font-weight:800;letter-spacing:.5px}.eg-h .s{font-size:11px;opacity:.85;margin-top:2px}.eg-h .p{text-align:right;font-size:12px}.eg-h .p b{display:block;font-size:15px}' +
+    '.eg-k{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.eg-k div{border:1px solid #e5e7eb;border-radius:10px;padding:9px 11px;border-top:4px solid #1e3a8a}' +
+    '.eg-k small{display:block;font-size:9.5px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}.eg-k b{display:block;font-size:16px;margin-top:3px}.eg-k i{font-style:normal;font-size:10px;color:#6b7280}' +
+    '.eg-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
+    '.eg-sec{margin:14px 0 6px;padding:7px 12px;border-radius:8px;color:#fff;font-weight:800;font-size:13px;letter-spacing:.5px;display:flex;justify-content:space-between;page-break-after:avoid;break-after:avoid}' +
+    '.eg-sub{font-size:12px;font-weight:700;color:#1e3a8a;margin:10px 0 4px;page-break-after:avoid;break-after:avoid}' +
+    'table.eg{width:100%;border-collapse:collapse;margin-bottom:6px}table.eg th{background:#f1f5f9;color:#334155;font-size:9px;text-transform:uppercase;letter-spacing:.3px;border:0;border-bottom:2px solid #cbd5e1;padding:5px 6px;text-align:left}' +
+    'table.eg td{border:0;border-bottom:1px solid #eef2f7;padding:4px 6px;font-size:10px;vertical-align:top}table.eg tr:nth-child(even) td{background:#fafbfd}table.eg .n{text-align:right;white-space:nowrap}table.eg tr.tt td{background:#e2e8f0!important;font-weight:800;border-top:2px solid #94a3b8}' +
+    '.eg-bar{height:7px;background:#e5e7eb;border-radius:4px;overflow:hidden;min-width:50px}.eg-bar i{display:block;height:100%;border-radius:4px}' +
+    '.eg-pie{margin-top:14px;font-size:9.5px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:6px}' +
+    '</style>';
+}
+function egEncabezado(d, titulo) {
+  return '<div class="eg-h"><div style="display:flex;align-items:center;gap:14px"><img src="' + location.origin + '/logo_vulcan.jpg" alt=""><div><div class="t">' + titulo + '</div><div class="s">VULCAN TREAD NEUMÁTICOS S.R.L. · CUIT 30-71937385-9</div></div></div>' +
+    '<div class="p"><b>' + fmtD(d.DESDE) + ' al ' + fmtD(d.HASTA) + '</b>' + (d.SUC ? 'Sucursal ' + egEsc(egSucNom(d.SUC)) : 'Planta · Güemes · Salta') + '<br>Impreso ' + fmtDT(new Date()) + '</div></div>';
+}
+function egBarraP(p, c) { return '<div style="display:flex;align-items:center;gap:6px"><div class="eg-bar" style="flex:1"><i style="width:' + Math.min(100, Math.max(0, p)) + '%;background:' + c + '"></i></div><span style="font-size:9.5px;width:38px;text-align:right">' + String(p).replace('.', ',') + ' %</span></div>'; }
+// RESUMEN: una hoja, a primera vista
+function egImprimirResumen() {
+  if (!EGR_.d) return;
+  var d = EGR_.d, L = egRenglones(), tot = egSumaR(L, function() { return true; });
+  var sucs = d.SUC ? EG_SUCS.filter(function(s) { return s[0] === d.SUC; }) : EG_SUCS;
+  var rubros = [['GASTOS', 'Gastos varios', '#d97706'], ['COMBUSTIBLE', 'Combustible', '#dc2626'], ['SUELDOS', 'Sueldos y adelantos', '#7c3aed']];
+  var rubV = rubros.filter(function(r) { return L.some(function(x) { return x.R === r[0]; }); });
+  if (!rubV.length) rubV = rubros.slice(0, 2);
+  var h = egCss() + egEncabezado(d, 'EGRESOS · RESUMEN');
+  h += '<div class="eg-k"><div style="border-top-color:#dc2626"><small>Total egresos</small><b>' + fmt(tot) + '</b><i>' + L.length + ' comprobantes</i></div>' +
+    sucs.map(function(s) { var v = egSumaR(L, function(x) { return x.SUC === s[0]; }); return '<div><small>' + s[1] + '</small><b>' + fmt(v) + '</b><i>' + (tot ? String(egPct(v, tot)).replace('.', ',') + ' % del total' : 'sin egresos') + '</i></div>'; }).join('') + '</div>';
+  h += '<div class="eg-sub">Por sucursal y rubro</div><table class="eg"><thead><tr><th>Sucursal</th>' + rubV.map(function(r) { return '<th class="n">' + r[1] + '</th>'; }).join('') + '<th class="n">Total</th></tr></thead><tbody>' +
+    sucs.map(function(s) { return '<tr><td><b>' + s[1] + '</b></td>' + rubV.map(function(r) { var v = egSumaR(L, function(x) { return x.SUC === s[0] && x.R === r[0]; }); return '<td class="n">' + (v ? fmt(v) : '—') + '</td>'; }).join('') + '<td class="n"><b>' + fmt(egSumaR(L, function(x) { return x.SUC === s[0]; })) + '</b></td></tr>'; }).join('') +
+    '<tr class="tt"><td>TOTAL</td>' + rubV.map(function(r) { return '<td class="n">' + fmt(egSumaR(L, function(x) { return x.R === r[0]; })) + '</td>'; }).join('') + '<td class="n">' + fmt(tot) + '</td></tr></tbody></table>';
+  // En qué se gastó (tipo de gasto) y combustible por vehículo
+  var porTipo = {}, porVeh = {}, porCaja = {};
+  L.forEach(function(x) {
+    var k = x.R === 'GASTOS' ? (x.TIPO || 'Sin tipo') : (x.R === 'COMBUSTIBLE' ? 'Combustible' : 'Sueldos y adelantos');
+    porTipo[k] = egR2((porTipo[k] || 0) + x.IMPORTE);
+    if (x.R === 'COMBUSTIBLE') porVeh[x.VEH || '—'] = egR2((porVeh[x.VEH || '—'] || 0) + x.IMPORTE);
+    var c = x.CAJA || 'Sin caja (no sale de caja)'; porCaja[c] = egR2((porCaja[c] || 0) + x.IMPORTE);
+  });
+  var lista = function(m) { return Object.keys(m).map(function(k) { return [k, m[k]]; }).sort(function(a, b) { return b[1] - a[1]; }); };
+  var tablaBarras = function(tit, m, col, total) {
+    var l = lista(m); if (!l.length) return '';
+    return '<div><div class="eg-sub">' + tit + '</div><table class="eg"><tbody>' + l.map(function(r) { return '<tr><td>' + egEsc(r[0]) + '</td><td class="n"><b>' + fmt(r[1]) + '</b></td><td style="width:42%">' + egBarraP(egPct(r[1], total), col) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  };
+  var tk = egSumaR(L, function(x) { return x.R === 'COMBUSTIBLE'; });
+  h += '<div class="eg-g2">' + tablaBarras('En qué se gastó', porTipo, '#d97706', tot) + tablaBarras('Combustible por vehículo', porVeh, '#dc2626', tk) + '</div>';
+  h += tablaBarras('De qué caja salió', porCaja, '#1e3a8a', tot);
+  h += '<div class="eg-pie">Egresos = gastos varios, combustible, sueldos y adelantos. No incluye compras ni pagos a proveedores (van por órdenes de pago). El renglón por renglón está en «Detalle». Generado por el sistema de gestión de Vulcan Tread · ' + fmtDT(new Date()) + '</div>';
+  pcImprimir('Egresos resumen ' + $v('eg-d') + ' al ' + $v('eg-h'), h, false, 8);
+}
+// DETALLE: renglón por renglón, separado por sucursal
+function egImprimirDetalle() {
+  if (!EGR_.d) return;
+  var d = EGR_.d, L = egRenglones(), tot = egSumaR(L, function() { return true; });
+  var sucs = d.SUC ? EG_SUCS.filter(function(s) { return s[0] === d.SUC; }) : EG_SUCS;
+  var ord = function(a, b) { return (a.FECHA || 0) - (b.FECHA || 0); };
+  var h = egCss() + egEncabezado(d, 'EGRESOS · DETALLE');
+  sucs.forEach(function(s) {
+    var Ls = L.filter(function(x) { return x.SUC === s[0]; }), ts = egSumaR(Ls, function() { return true; });
+    h += '<div class="eg-sec" style="background:#1e3a8a"><span>' + s[1].toUpperCase() + '</span><span>' + fmt(ts) + '</span></div>';
+    if (!Ls.length) { h += '<div style="font-size:10.5px;color:#6b7280;margin:2px 0 8px">Sin egresos en el período.</div>'; return; }
+    var g = Ls.filter(function(x) { return x.R === 'GASTOS'; }).sort(ord), k = Ls.filter(function(x) { return x.R === 'COMBUSTIBLE'; }).sort(ord), su = Ls.filter(function(x) { return x.R === 'SUELDOS'; }).sort(ord);
+    if (g.length) h += '<div class="eg-sub" style="color:#d97706">Gastos varios · ' + g.length + '</div><table class="eg"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Proveedor</th><th>Comprobante</th><th>Caja</th><th class="n">Importe</th></tr></thead><tbody>' +
+      g.map(function(x) { return '<tr><td style="white-space:nowrap">' + fmtD(x.FECHA) + '</td><td>' + egEsc(x.TIPO) + (x.SUBTIPO && x.SUBTIPO !== '(general)' ? '<br><span style="color:#6b7280">' + egEsc(x.SUBTIPO) + '</span>' : '') + '</td><td>' + egEsc(x.DESC) + (x.IMPUTA ? '<br><span style="color:#6b7280">Para: ' + egEsc(x.IMPUTA) + '</span>' : '') + '</td><td>' + egEsc(x.PROV) + '</td><td>' + egEsc(x.CPB) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
+      '<tr class="tt"><td colspan="6">Total gastos varios ' + s[1] + '</td><td class="n">' + fmt(egSumaR(g, function() { return true; })) + '</td></tr></tbody></table>';
+    if (k.length) h += '<div class="eg-sub" style="color:#dc2626">Combustible · ' + k.length + ' cargas</div><table class="eg"><thead><tr><th>Fecha</th><th>Vehículo</th><th>Chofer</th><th class="n">Litros</th><th class="n">Km</th><th>Estación</th><th>Comprobante</th><th>Caja</th><th class="n">Importe</th></tr></thead><tbody>' +
+      k.map(function(x) { return '<tr><td style="white-space:nowrap">' + fmtD(x.FECHA) + '</td><td>' + egEsc(x.VEH) + '</td><td>' + egEsc(x.CHOFER) + '</td><td class="n">' + fmtN(x.LITROS) + '</td><td class="n">' + (x.KM ? egEsc(x.KM) : '—') + '</td><td>' + egEsc(x.LUGAR) + '</td><td>' + egEsc(x.CPB) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
+      '<tr class="tt"><td colspan="3">Total combustible ' + s[1] + '</td><td class="n">' + fmtN(k.reduce(function(a, x) { return a + (Number(x.LITROS) || 0); }, 0)) + '</td><td colspan="4"></td><td class="n">' + fmt(egSumaR(k, function() { return true; })) + '</td></tr></tbody></table>';
+    if (su.length) h += '<div class="eg-sub" style="color:#7c3aed">Sueldos y adelantos · ' + su.length + '</div><table class="eg"><thead><tr><th>Fecha</th><th>Empleado</th><th>Concepto</th><th>Caja</th><th class="n">Importe</th></tr></thead><tbody>' +
+      su.map(function(x) { return '<tr><td>' + fmtD(x.FECHA) + '</td><td>' + egEsc(x.EMP) + '</td><td>' + egEsc(x.DESC) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
+      '<tr class="tt"><td colspan="4">Total sueldos y adelantos ' + s[1] + '</td><td class="n">' + fmt(egSumaR(su, function() { return true; })) + '</td></tr></tbody></table>';
+  });
+  h += '<table class="eg" style="margin-top:10px"><tbody><tr class="tt"><td>TOTAL EGRESOS' + (d.SUC ? ' ' + egSucNom(d.SUC).toUpperCase() : ' (PLANTA + GÜEMES + SALTA)') + '</td><td class="n">' + fmt(tot) + '</td></tr></tbody></table>';
+  h += '<div class="eg-pie">Egresos = gastos varios, combustible, sueldos y adelantos. No incluye compras ni pagos a proveedores (van por órdenes de pago). Generado por el sistema de gestión de Vulcan Tread · ' + fmtDT(new Date()) + '</div>';
+  pcImprimir('Egresos detalle ' + $v('eg-d') + ' al ' + $v('eg-h'), h, false, 8);
+}
+function egImprimir() { egImprimirResumen(); }
+// Informe anterior con compras y pagos a proveedores (ya no se usa en la pantalla)
+function egImprimirCompleto_() {
   if (!EGR_.d) return;
   var d = EGR_.d, R = d.R, qAnt = EGR_.q; EGR_.q = '';
   var logo = location.origin + '/logo_vulcan.jpg', rub = egRubros(d), tot = R.TOTAL_FACTURADO;
@@ -22260,7 +22359,7 @@ if (typeof PC_TOUR !== 'undefined') PC_TOUR.egresos = [
   ['#eg-res table', 'Resumen por rubro', 'Cada rubro con su importe, qué parte del total es, lo pagado y la comparación. <b>Tocá un rubro</b> para ver su detalle.'],
   ['#eg-res .tabs', 'El detalle de cada rubro', '<b>Gastos</b> por tipo y subtipo · <b>Combustible</b> por vehículo y chofer, con litros y $ por litro · <b>Sueldos</b> por empleado y adelantos · <b>Compras</b> por rubro y proveedor · <b>Pagos</b> por forma de pago · <b>Caja y banco</b>.'],
   ['#eg-q', 'Buscar', 'Escribí un proveedor, una patente, un empleado o una palabra y el detalle se filtra.'],
-  ['#eg-xls', 'Excel e impresión', '<b>Excel</b> baja una hoja de resumen y una por rubro. <b>Imprimir / PDF</b> arma el informe completo para guardar o mandar.']
+  ['#eg-xls', 'Excel e impresión', '<b>Excel</b> baja una hoja de resumen y una por rubro. <b>Resumen</b> imprime una hoja con lo que hay que saber a primera vista, por sucursal. <b>Detalle</b> imprime cada gasto y cada carga, renglón por renglón, por sucursal.']
 ];
 
 async function renderEstadoResultados() {
