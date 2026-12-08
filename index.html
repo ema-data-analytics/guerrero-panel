@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "stk071220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "egr071220263"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612072350';
+var EMA_BUILD = '202612072355';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -22096,26 +22096,29 @@ function egRubros(d) {
   return [
     { k: 'gastos', n: 'Gastos', f: R.GASTOS.FACTURADO, p: R.GASTOS.PAGADO, a: A.GASTOS, c: '#f59e0b' },
     { k: 'combustible', n: 'Combustible', f: R.COMBUSTIBLE.FACTURADO, p: R.COMBUSTIBLE.PAGADO, a: A.COMBUSTIBLE, c: '#ef4444' },
-    { k: 'sueldos', n: 'Sueldos (bruto) y adelantos', f: R.SUELDOS.FACTURADO, p: R.SUELDOS.PAGADO, a: A.SUELDOS, c: '#8b5cf6' },
-    { k: 'compras', n: 'Compras a proveedores', f: R.COMPRAS.FACTURADO, p: R.COMPRAS.PAGADO, a: A.COMPRAS, c: '#3b82f6' }
+    { k: 'sueldos', n: 'Sueldos y adelantos', f: R.SUELDOS.EGRESO || 0, p: R.SUELDOS.PAGADO, a: A.SUELDOS_EGR, c: '#8b5cf6' }
   ];
 }
 function egPintar() {
   var d = EGR_.d, R = d.R, box = $id('eg-res');
-  var rub = egRubros(d), tot = R.TOTAL_FACTURADO;
+  var rub = egRubros(d), tot = R.EGRESOS, pag = R.EGRESOS_PAGADO, ant = d.ANT.EGRESOS || 0, L = egRenglones();
+  var porS = EG_SUCS.map(function(s) { var g = egSumaR(L, function(x) { return x.SUC === s[0] && x.R === 'GASTOS'; }), c = egSumaR(L, function(x) { return x.SUC === s[0] && x.R === 'COMBUSTIBLE'; }), u = egSumaR(L, function(x) { return x.SUC === s[0] && x.R === 'SUELDOS'; }); return { k: s[0], n: s[1], g: g, c: c, u: u, t: egR2(g + c + u) }; });
   var h = '<div class="tdim mb3" style="font-size:12px">Período ' + fmtD(d.DESDE) + ' al ' + fmtD(d.HASTA) + (d.SUC ? ' · sucursal ' + egEsc(d.SUC) : ' · todas las sucursales') + ' · se compara con ' + fmtD(d.ANT_DESDE) + ' al ' + fmtD(d.ANT_HASTA) + '</div>' +
-    '<div class="g3 mb4">' +
-    '<div class="stat" style="border-top:3px solid var(--danger)"><div class="stat-label">Total gastado (facturado)</div><div class="stat-val sv-red">' + fmt(tot) + '</div><div class="stat-sub">antes ' + fmt(d.ANT.TOTAL) + ' · ' + egVar(tot, d.ANT.TOTAL) + '</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--success)"><div class="stat-label">Total pagado en el período</div><div class="stat-val sv-green">' + fmt(R.TOTAL_PAGADO) + '</div><div class="stat-sub">salió de caja, banco o cheques</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--warn)"><div class="stat-label">Falta pagar de lo facturado</div><div class="stat-val sv-warn">' + fmt(R.COMPRAS.ITEMS.reduce(function(s, c) { return s + (c.DEBE || 0); }, 0)) + '</div><div class="stat-sub">facturas de proveedores del período</div></div></div>' +
+    '<div class="g4 mb4">' +
+    '<div class="stat" style="border-top:3px solid var(--danger)"><div class="stat-label">Total egresos</div><div class="stat-val sv-red">' + fmt(tot) + '</div><div class="stat-sub">antes ' + fmt(ant) + ' · ' + egVar(tot, ant) + '</div></div>' +
+    porS.map(function(s) { return '<div class="stat" style="border-top:3px solid var(--accent)"><div class="stat-label">' + s.n + '</div><div class="stat-val">' + fmt(s.t) + '</div><div class="stat-sub">' + String(egPct(s.t, tot)).replace('.', ',') + ' % del total</div></div>'; }).join('') + '</div>' +
+    '<div class="card mb4"><div class="card-hd"><span class="card-title">Por sucursal y rubro</span></div><div class="tw"><table><thead><tr><th>Sucursal</th><th class="tr">Gastos varios</th><th class="tr">Combustible</th><th class="tr">Sueldos y adelantos</th><th class="tr">Total</th></tr></thead><tbody>' +
+    porS.map(function(s) { return '<tr><td><b>' + s.n + '</b></td><td class="mono tr">' + fmt(s.g) + '</td><td class="mono tr">' + fmt(s.c) + '</td><td class="mono tr">' + fmt(s.u) + '</td><td class="mono tr" style="font-weight:800">' + fmt(s.t) + '</td></tr>'; }).join('') +
+    '<tr style="background:var(--bg2,#f3f4f6)"><td><b>TOTAL</b></td><td class="mono tr" style="font-weight:800">' + fmt(R.GASTOS.FACTURADO) + '</td><td class="mono tr" style="font-weight:800">' + fmt(R.COMBUSTIBLE.FACTURADO) + '</td><td class="mono tr" style="font-weight:800">' + fmt(R.SUELDOS.EGRESO || 0) + '</td><td class="mono tr" style="font-weight:800">' + fmt(tot) + '</td></tr></tbody></table></div></div>' +
     '<div class="card mb4"><div class="card-hd"><span class="card-title">Resumen por rubro</span></div><div class="tw"><table><thead><tr><th>Rubro</th><th class="tr">Facturado</th><th>% del total</th><th class="tr">Pagado</th><th class="tr">Período anterior</th><th>Variación</th></tr></thead><tbody>' +
     rub.map(function(r) { var p = egPct(r.f, tot); return '<tr style="cursor:pointer" onclick="egTab(\'' + r.k + '\')"><td><b>' + r.n + '</b></td><td class="mono tr" style="font-weight:700">' + fmt(r.f) + '</td><td><div class="flex" style="align-items:center;gap:8px">' + egBarra(p, r.c) + '<span class="mono" style="font-size:11px">' + String(p).replace('.', ',') + ' %</span></div></td><td class="mono tr">' + fmt(r.p) + '</td><td class="mono tr tdim">' + fmt(r.a || 0) + '</td><td>' + egVar(r.f, r.a || 0) + '</td></tr>'; }).join('') +
-    '<tr style="background:var(--bg2,#f3f4f6)"><td><b>TOTAL</b></td><td class="mono tr" style="font-weight:800">' + fmt(tot) + '</td><td></td><td class="mono tr" style="font-weight:800">' + fmt(R.TOTAL_PAGADO) + '</td><td class="mono tr">' + fmt(d.ANT.TOTAL) + '</td><td>' + egVar(tot, d.ANT.TOTAL) + '</td></tr>' +
-    '</tbody></table></div><div class="tdim" style="font-size:11px;padding:6px 12px">Tocá un rubro para ver su detalle. Los pagos que se cargaron como «pago del sistema anterior» son conciliación de deudas viejas: no se cuentan como pagado del período.</div></div>';
+    '<tr style="background:var(--bg2,#f3f4f6)"><td><b>TOTAL</b></td><td class="mono tr" style="font-weight:800">' + fmt(tot) + '</td><td></td><td class="mono tr" style="font-weight:800">' + fmt(pag) + '</td><td class="mono tr">' + fmt(ant) + '</td><td>' + egVar(tot, ant) + '</td></tr>' +
+    '</tbody></table></div><div class="tdim" style="font-size:11px;padding:6px 12px">Tocá un rubro para ver su detalle. Egresos = gastos varios, combustible, sueldos y adelantos. No incluye compras ni pagos a proveedores (van por órdenes de pago).</div></div>';
   // Gastos por tipo, de un vistazo
   if (R.GASTOS.POR_TIPO.length) h += '<div class="card mb4"><div class="card-hd"><span class="card-title">Gastos por tipo</span><span class="badge b-warn">' + fmt(R.GASTOS.FACTURADO) + '</span></div><div class="tw"><table><thead><tr><th>Tipo de gasto</th><th class="tr">Importe</th><th>% de los gastos</th><th class="tr">Cant.</th><th class="tr">Período anterior</th></tr></thead><tbody>' +
     R.GASTOS.POR_TIPO.map(function(t) { var an = ((d.ANT.GASTOS_TIPO || []).filter(function(x) { return x.CLAVE === t.CLAVE; })[0] || {}).TOTAL || 0, p = egPct(t.TOTAL, R.GASTOS.FACTURADO); return '<tr><td>' + egEsc(t.CLAVE) + '</td><td class="mono tr" style="font-weight:700">' + fmt(t.TOTAL) + '</td><td><div class="flex" style="align-items:center;gap:8px">' + egBarra(p, '#f59e0b') + '<span class="mono" style="font-size:11px">' + String(p).replace('.', ',') + ' %</span></div></td><td class="mono tr">' + t.N + '</td><td class="mono tr tdim">' + fmt(an) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-  var tabs = [['gastos', 'Gastos'], ['combustible', 'Combustible'], ['sueldos', 'Sueldos'], ['compras', 'Compras'], ['pagos', 'Pagos a proveedores'], ['caja', 'Caja y banco']];
+  var tabs = [['gastos', 'Gastos'], ['combustible', 'Combustible'], ['sueldos', 'Sueldos'], ['caja', 'Caja y banco']];
+  if (!tabs.some(function(t) { return t[0] === EGR_.tab; })) EGR_.tab = 'gastos';
   h += '<div class="card"><div class="tabs no-print">' + tabs.map(function(t) { return '<div class="tab' + (EGR_.tab === t[0] ? ' active' : '') + '" onclick="egTab(\'' + t[0] + '\')">' + t[1] + '</div>'; }).join('') + '</div>' +
     '<div class="card-body"><input id="eg-q" class="fi mb3 no-print" placeholder="Buscar en el detalle (proveedor, vehículo, empleado, descripción…)" value="' + egEsc(EGR_.q) + '" oninput="EGR_.q=this.value;egDetalle()"/><div id="eg-det"></div></div></div>';
   box.innerHTML = h;
@@ -22175,7 +22178,7 @@ function egSecciones(tab) {
     S.push({ t: 'Órdenes de pago', cols: [{ t: 'Fecha', d: 1 }, { t: 'N°' }, { t: 'Proveedor' }, { t: 'Formas de pago' }, { t: 'A cuenta', n: 1, m: 1 }, { t: 'Observación' }, { t: 'Total', n: 1, m: 1 }],
       filas: ip.map(function(x) { return [x.FECHA, x.NRO, x.PROV, x.FORMAS, x.A_CUENTA || 0, x.OBS, x.TOTAL]; }), pie: ['', '', '', '', '', 'TOTAL', egSuma(ip, 'TOTAL')] });
   } else if (tab === 'caja') {
-    var m = R.CAJA;
+    var m = R.CAJA_EGR || R.CAJA;
     S.push({ t: 'Salidas de caja y banco por origen', cols: [{ t: 'Origen' }, { t: 'Movimientos', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_ORIGEN.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }), pie: ['TOTAL', '', m.TOTAL] });
     S.push({ t: 'Por caja o cuenta', cols: [{ t: 'Caja / banco' }, { t: 'Movimientos', n: 1, i: 1 }, { t: 'Total', n: 1, m: 1 }], filas: m.POR_CAJA.map(function(x) { return [x.CLAVE, x.N, x.TOTAL]; }) });
   }
@@ -22191,13 +22194,14 @@ function egExcel() {
   if (typeof XLSX === 'undefined') { toast('No se cargó la librería de Excel: recargá la página', 'r2'); return; }
   var d = EGR_.d, R = d.R, wb = XLSX.utils.book_new(), qAnt = EGR_.q; EGR_.q = '';
   var res = [['EGRESOS — Vulcan Tread Neumáticos S.R.L.'], ['Período', fmtD(d.DESDE) + ' al ' + fmtD(d.HASTA), 'Sucursal', d.SUC || 'Todas'], [], ['Rubro', 'Facturado', '% del total', 'Pagado', 'Período anterior']];
-  egRubros(d).forEach(function(r) { res.push([r.n, r.f, egPct(r.f, R.TOTAL_FACTURADO), r.p, r.a || 0]); });
-  res.push(['TOTAL', R.TOTAL_FACTURADO, 100, R.TOTAL_PAGADO, d.ANT.TOTAL]);
+  egRubros(d).forEach(function(r) { res.push([r.n, r.f, egPct(r.f, R.EGRESOS), r.p, r.a || 0]); });
+  res.push(['TOTAL', R.EGRESOS, 100, R.EGRESOS_PAGADO, d.ANT.EGRESOS || 0]);
+  res.push(['Egresos = gastos varios, combustible, sueldos y adelantos. No incluye compras ni pagos a proveedores.']);
   res.push([]); res.push(['Gastos por tipo', 'Importe', '%']);
   R.GASTOS.POR_TIPO.forEach(function(t) { res.push([t.CLAVE, t.TOTAL, egPct(t.TOTAL, R.GASTOS.FACTURADO)]); });
   var ws0 = XLSX.utils.aoa_to_sheet(res); ws0['!cols'] = [{ wch: 34 }, { wch: 18 }, { wch: 12 }, { wch: 18 }, { wch: 18 }];
   XLSX.utils.book_append_sheet(wb, ws0, 'RESUMEN');
-  [['gastos', 'GASTOS'], ['combustible', 'COMBUSTIBLE'], ['sueldos', 'SUELDOS'], ['compras', 'COMPRAS'], ['pagos', 'PAGOS'], ['caja', 'CAJA Y BANCO']].forEach(function(t) {
+  [['gastos', 'GASTOS'], ['combustible', 'COMBUSTIBLE'], ['sueldos', 'SUELDOS'], ['caja', 'CAJA Y BANCO']].forEach(function(t) {
     var aoa = [];
     egSecciones(t[0]).forEach(function(s) {
       if (!s.cols) return;
@@ -22223,9 +22227,10 @@ function egRenglones() {
   (R.GASTOS.ITEMS || []).forEach(function(x) { L.push({ R: 'GASTOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, TIPO: x.TIPO, SUBTIPO: x.SUBTIPO, DESC: x.DESC, PROV: x.PROV, CPB: x.CPB, CAJA: x.CAJA, IMPUTA: x.IMPUTA, IMPORTE: egR2(x.IMPORTE) }); });
   (R.COMBUSTIBLE.ITEMS || []).forEach(function(x) { L.push({ R: 'COMBUSTIBLE', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, VEH: x.VEH, CHOFER: x.CHOFER, LITROS: x.LITROS, PXL: x.PXL, KM: x.KM, LUGAR: x.LUGAR, CPB: x.CPB, CAJA: x.CAJA, IMPORTE: egR2(x.TOTAL) }); });
   var S = R.SUELDOS || {};
+  if (S.OCULTO) (S.POR_SUC || []).forEach(function(x) { if (Math.abs(x.TOTAL) > 0.005) L.push({ R: 'SUELDOS', SUC: x.SUC, DESC: 'Sueldos y adelantos (el detalle lo ve Administración)', IMPORTE: egR2(x.TOTAL), RESERVADO: 1 }); });
   if (!S.OCULTO) {
     (S.ITEMS || []).forEach(function(x) { L.push({ R: 'SUELDOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, EMP: x.EMP, DESC: 'Sueldo ' + (x.PERIODO || ''), CAJA: x.CAJA, IMPORTE: egR2(x.BRUTO) }); });
-    (S.ADELANTOS_ITEMS || []).forEach(function(x) { L.push({ R: 'SUELDOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, EMP: x.EMP, DESC: 'Adelanto' + (x.OBS ? ' · ' + x.OBS : ''), CAJA: x.CAJA, IMPORTE: egR2(x.IMPORTE), ADEL: 1 }); });
+    (S.ADELANTOS_ITEMS || []).forEach(function(x) { if (x.DESCONTADO === 'Sí') return; L.push({ R: 'SUELDOS', SUC: x.SUC || 'PLANTA', FECHA: x.FECHA, EMP: x.EMP, DESC: 'Adelanto' + (x.OBS ? ' · ' + x.OBS : ''), CAJA: x.CAJA, IMPORTE: egR2(x.IMPORTE), ADEL: 1 }); });
   }
   return L;
 }
@@ -22270,7 +22275,7 @@ function egImprimirResumen() {
     var k = x.R === 'GASTOS' ? (x.TIPO || 'Sin tipo') : (x.R === 'COMBUSTIBLE' ? 'Combustible' : 'Sueldos y adelantos');
     porTipo[k] = egR2((porTipo[k] || 0) + x.IMPORTE);
     if (x.R === 'COMBUSTIBLE') porVeh[x.VEH || '—'] = egR2((porVeh[x.VEH || '—'] || 0) + x.IMPORTE);
-    var c = x.CAJA || 'Sin caja (no sale de caja)'; porCaja[c] = egR2((porCaja[c] || 0) + x.IMPORTE);
+    var c = x.RESERVADO ? 'Sueldos (caja reservada a Administración)' : (x.CAJA || 'Sin caja (no sale de caja)'); porCaja[c] = egR2((porCaja[c] || 0) + x.IMPORTE);
   });
   var lista = function(m) { return Object.keys(m).map(function(k) { return [k, m[k]]; }).sort(function(a, b) { return b[1] - a[1]; }); };
   var tablaBarras = function(tit, m, col, total) {
@@ -22302,7 +22307,7 @@ function egImprimirDetalle() {
       k.map(function(x) { return '<tr><td style="white-space:nowrap">' + fmtD(x.FECHA) + '</td><td>' + egEsc(x.VEH) + '</td><td>' + egEsc(x.CHOFER) + '</td><td class="n">' + fmtN(x.LITROS) + '</td><td class="n">' + (x.KM ? egEsc(x.KM) : '—') + '</td><td>' + egEsc(x.LUGAR) + '</td><td>' + egEsc(x.CPB) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
       '<tr class="tt"><td colspan="3">Total combustible ' + s[1] + '</td><td class="n">' + fmtN(k.reduce(function(a, x) { return a + (Number(x.LITROS) || 0); }, 0)) + '</td><td colspan="4"></td><td class="n">' + fmt(egSumaR(k, function() { return true; })) + '</td></tr></tbody></table>';
     if (su.length) h += '<div class="eg-sub" style="color:#7c3aed">Sueldos y adelantos · ' + su.length + '</div><table class="eg"><thead><tr><th>Fecha</th><th>Empleado</th><th>Concepto</th><th>Caja</th><th class="n">Importe</th></tr></thead><tbody>' +
-      su.map(function(x) { return '<tr><td>' + fmtD(x.FECHA) + '</td><td>' + egEsc(x.EMP) + '</td><td>' + egEsc(x.DESC) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
+      su.map(function(x) { return '<tr><td>' + (x.FECHA ? fmtD(x.FECHA) : '—') + '</td><td>' + egEsc(x.EMP) + '</td><td>' + egEsc(x.DESC) + '</td><td>' + egEsc(x.CAJA || '—') + '</td><td class="n">' + fmt(x.IMPORTE) + '</td></tr>'; }).join('') +
       '<tr class="tt"><td colspan="4">Total sueldos y adelantos ' + s[1] + '</td><td class="n">' + fmt(egSumaR(su, function() { return true; })) + '</td></tr></tbody></table>';
   });
   h += '<table class="eg" style="margin-top:10px"><tbody><tr class="tt"><td>TOTAL EGRESOS' + (d.SUC ? ' ' + egSucNom(d.SUC).toUpperCase() : ' (PLANTA + GÜEMES + SALTA)') + '</td><td class="n">' + fmt(tot) + '</td></tr></tbody></table>';
