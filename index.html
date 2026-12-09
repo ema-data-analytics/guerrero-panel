@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "egr071220263"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "ctl091220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -447,6 +447,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
         <div class="nav-item" data-page="agenda"><span class="nav-icon"><i class="fas fa-clipboard-list"></i></span> Agenda del proyecto</div>
         <div class="nav-item" data-page="bitacora"><span class="nav-icon"><i class="fas fa-scroll"></i></span> Bitácora (todo lo que se hizo)</div>
         <div class="nav-item" data-page="avance"><span class="nav-icon"><i class="fas fa-chart-line"></i></span> Avance del sistema</div>
+        <div class="nav-item" data-page="control"><span class="nav-icon"><i class="fas fa-check-double"></i></span> Control del sistema</div>
         <div class="nav-item" data-page="audios"><span class="nav-icon"><i class="fas fa-microphone"></i></span> Audios a texto</div>
       </div></div>
     </nav>
@@ -463,6 +464,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
     <div id="page-documentos" class="hidden"></div>
     <div id="page-inicio-movil" class="hidden"></div>
     <div id="page-avance" class="hidden"></div>
+    <div id="page-control" class="hidden"></div>
     <div id="page-puesto-estacion" class="hidden"></div>
     <div id="page-precios-nuevos" class="hidden"></div>
     <div id="page-margen" class="hidden"></div>
@@ -864,6 +866,7 @@ function puedeVerPagina(page) {
   if (rolLinea()) return LINEA_PAGINAS.indexOf(page) !== -1 && !(SES && SES.planta === false);
   if (page === 'audios') return !!SES;
   if (page === 'pruebas') return !!SES;
+  if (page === 'control') { var rC = String((SES && SES.rol) || '').toUpperCase(); return rC === 'SUPER' || rC.indexOf('ADMIN') !== -1; }
   if (page === 'avance') { var rA = String((SES && SES.rol) || '').toUpperCase(); return rA === 'SUPER' || rA.indexOf('ADMIN') !== -1; }
   // Recetas: solo administradores (el resto carga a ciegas lo que pesa o mide)
   if (page === 'recetas') { if (rolLinea()) return true; var rR = String((SES && SES.rol) || '').toUpperCase(); return rR === 'SUPER' || rR.indexOf('ADMIN') !== -1; }
@@ -1444,6 +1447,7 @@ function getPage(name) {
     'armado': function(){ if(typeof renderArmado!=='undefined') renderArmado(); },
     'bitacora': function(){ if(typeof renderBitacora!=='undefined') renderBitacora(); },
     'audios': function(){ if(typeof renderAudios!=='undefined') renderAudios(); },
+    'control': function(){ if(typeof renderControl!=='undefined') renderControl(); },
     'whatsapp': function(){ if(typeof renderWhatsApp!=='undefined') renderWhatsApp(); },
     'emergencias': function(){ if(typeof renderEmergencias!=='undefined') renderEmergencias(); },
     'avisos-cli': function(){ if(typeof renderAvisosCli!=='undefined') renderAvisosCli(); },
@@ -1739,7 +1743,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612080830';
+var EMA_BUILD = '202612091000';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -24645,6 +24649,63 @@ function agInformeHTML(desde, hasta, para, com, conEst, conFal) {
 }
 // ── Avance del sistema para el dueño (celular, solo lectura): de un día o desde el inicio, en pantalla y en PDF ──
 var AV_ = { rango: 'todo' };
+// ================================================================
+// CONTROL DEL SISTEMA (09/12/2026, Anibal): verde o rojo de cada control del motor de control.
+// Cada control revisa una regla en la base; cada uno se probó provocándole la falla.
+// ================================================================
+var CTL_ = { d: null, abierto: {} };
+async function renderControl(correr) {
+  var el = $id('page-control'); if (!el) return;
+  el.innerHTML = '<div class="al">' + (correr ? 'Corriendo todos los controles…' : 'Cargando el control…') + '</div>';
+  var r;
+  try { r = await gsRun('gsCTL_Estado', correr === true); } catch (e) { el.innerHTML = '<div class="al al-r">' + agEsc(e.message) + '</div>'; return; }
+  if (!r || !r.ok || !r.ESTADO) { el.innerHTML = '<div class="al al-r">No se pudo leer el control</div>'; return; }
+  CTL_.d = r.ESTADO; ctlPintar();
+}
+function ctlPintar() {
+  var el = $id('page-control'), d = CTL_.d, k = d.corrida || {}, res = d.resultados || [], ped = d.pedidos || [];
+  var col = { OK: '#16a34a', ROJO: '#dc2626', ERROR: '#dc2626' };
+  var h = '<div style="max-width:900px;margin:0 auto">';
+  h += '<div style="font-size:20px;font-weight:800">✅ Control del sistema</div>';
+  h += '<div class="tdim" style="font-size:13px;margin-bottom:10px">Cada control revisa una regla en la base de datos. Verde: se cumple. Rojo: hay algo para corregir, con el detalle y qué hacer. Se corre solo todas las noches.</div>';
+  h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">';
+  h += '<div style="padding:8px 12px;border-radius:10px;background:#16a34a22;font-weight:700">🟢 ' + (k.ok || 0) + ' en verde</div>';
+  h += '<div style="padding:8px 12px;border-radius:10px;background:#dc262622;font-weight:700">🔴 ' + ((k.rojos || 0) + (k.errores || 0)) + ' en rojo</div>';
+  h += '<div class="tdim" style="font-size:12px">Última revisión: ' + agEsc(k.fecha || '-') + ' (' + agEsc(k.origen || '') + ')</div>';
+  h += '<button class="btn btn-p" style="margin-left:auto" onclick="renderControl(true)">🔄 Revisar ahora</button></div>';
+  res.forEach(function(x) {
+    var rojo = x.estado !== 'OK', ab = !!CTL_.abierto[x.codigo];
+    h += '<div style="border:1px solid ' + (rojo ? '#dc2626' : 'var(--bd,#334155)') + ';border-left:6px solid ' + col[x.estado] + ';border-radius:10px;padding:8px 10px;margin-bottom:6px">';
+    h += '<div style="display:flex;gap:8px;align-items:center;cursor:' + (rojo ? 'pointer' : 'default') + '"' + (rojo ? ' onclick="ctlAbrir(\'' + x.codigo + '\')"' : '') + '>';
+    h += '<span style="font-weight:800;color:' + col[x.estado] + '">' + (rojo ? '●' : '✓') + '</span>';
+    h += '<span style="flex:1"><b>' + agEsc(x.nombre) + '</b> <span class="tdim" style="font-size:11.5px">' + agEsc(x.modulo) + ' · ' + agEsc(x.gravedad) + (x.probado ? '' : ' · <b style="color:#dc2626">sin probar</b>') + '</span></span>';
+    if (rojo) h += '<span style="font-weight:800;color:#dc2626">' + (x.estado === 'ERROR' ? 'no corre' : x.cantidad) + ' ' + (ab ? '▾' : '▸') + '</span>';
+    h += '</div>';
+    if (rojo && ab) {
+      h += '<div style="font-size:12.5px;margin-top:6px">';
+      if (x.mensaje && x.estado === 'ERROR') h += '<div style="color:#dc2626">' + agEsc(x.mensaje) + '</div>';
+      (x.detalle || []).forEach(function(t) { h += '<div style="padding:2px 0;border-bottom:1px dashed var(--bd,#334155)">' + agEsc(t) + '</div>'; });
+      if (x.cantidad > (x.detalle || []).length) h += '<div class="tdim">… y ' + (x.cantidad - x.detalle.length) + ' más</div>';
+      if (x.accion) h += '<div style="margin-top:4px"><b>Qué hacer:</b> ' + agEsc(x.accion) + '</div>';
+      h += '</div>';
+    }
+    h += '</div>';
+  });
+  h += '<div style="font-size:16px;font-weight:800;margin:14px 0 6px">📋 Pedidos</div>';
+  if (!ped.length) h += '<div class="tdim">No hay pedidos pendientes.</div>';
+  ped.forEach(function(p) {
+    var pend = p.estado === 'PENDIENTE';
+    h += '<div style="border-left:6px solid ' + (pend ? '#f59e0b' : '#16a34a') + ';border-radius:8px;padding:6px 10px;margin-bottom:6px;background:var(--bg2,transparent)">';
+    h += '<div style="font-size:11.5px" class="tdim">' + agEsc(p.fecha) + ' · ' + (pend ? 'PENDIENTE' : 'RESUELTO') + '</div>';
+    h += '<div style="font-size:13px">' + agEsc(p.texto) + '</div>';
+    if (p.criterio) h += '<div style="font-size:12px" class="tdim"><b>Se da por resuelto cuando:</b> ' + agEsc(p.criterio) + '</div>';
+    if (p.evidencia) h += '<div style="font-size:12px;color:#16a34a"><b>Evidencia:</b> ' + agEsc(p.evidencia) + '</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  el.innerHTML = h;
+}
+function ctlAbrir(c) { CTL_.abierto[c] = !CTL_.abierto[c]; ctlPintar(); }
 async function renderAvance() {
   var el = $id('page-avance'); if (!el) return;
   el.innerHTML = '<div class="al">Cargando el avance…</div>';
