@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "stk091220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "mnt091220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4043,7 +4043,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612091400';
+var EMA_BUILD = '202612091600';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -22832,6 +22832,11 @@ function flmAlta() {
   var op = function(arr, sel) { return arr.map(function(x) { var v = typeof x === 'string' ? x : x.V, t = typeof x === 'string' ? x : x.T; return '<option value="' + pcEsc(v) + '"' + (String(v) === String(sel || '') ? ' selected' : '') + '>' + pcEsc(t) + '</option>'; }).join(''); };
   showModal('<div class="mh"><span class="mt">＋ Alta de cubierta · ' + pcEsc(u.IDENT + ' ' + flmPosCod(s.eq, s.pos)) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
     (FLM_.relev ? '<div class="al mb2" style="background:#e0f2fe;border-color:#0284c7">Relevamiento rueda por rueda: al guardar pasa sola a la próxima rueda vacía, con medida, marca y km de la anterior.</div>' : '') + '<div class="fl-frm">' +
+    // 09/12/2026 (Anibal): una cubierta del cliente que se monta ahora (recapada o nueva) va atada a la orden y se cobra; no es un relevamiento
+    '<div class="fg full"><label class="fl">¿Cómo llega esta cubierta? *</label><select class="fs" id="fla-como" data-nofiltro onchange="flaComo()">' +
+      (FLM_.orden && !FLM_.relev ? '<option value="MONTA" selected>Se monta ahora: cubierta del cliente (recapada o nueva) · queda en la orden y se cobra</option>' : '') +
+      '<option value="RELEV">Ya estaba montada y nunca la registramos (relevamiento)</option></select>' +
+      (FLM_.orden ? '' : '<div class="tdim" style="font-size:12px;margin-top:4px">Para montar una cubierta nueva del cliente, abrí el mapa desde la orden de servicio (Órdenes de trabajo del taller).</div>') + '</div>' +
     '<div class="fg"><label class="fl">Medida *</label><select class="fs" id="fla-med" data-filtro><option value="">— elegí —</option>' + op(d.MEDIDAS, U.MEDIDA) + '</select></div>' +
     '<div class="fg"><label class="fl">Marca del fabricante * <span class="tdim">(si no está, escribila y agregala)</span></label><select class="fs" id="fla-mar" data-filtro data-agregar data-agregar-fn="flaMarcaNueva"><option value="">— elegí —</option>' + op(d.MARCAS_CUB, U.ID_MARCA) + '</select></div>' +
     '<div class="fg"><label class="fl">DOT <span class="tdim">(como está en la cubierta; si no se lee, vacío)</span></label><input class="fi" id="fla-dot" style="text-transform:uppercase"></div>' +
@@ -22840,10 +22845,17 @@ function flmAlta() {
     '<div class="fg"><label class="fl">' + pcEsc(km.txt) + ' *</label><input class="fi" id="fla-km" inputmode="numeric" value="' + pcEsc(String(kmV)) + '"></div>' +
     '<div class="fg"><label class="fl">Estado *</label><select class="fs" id="fla-est" data-nofiltro onchange="flmHacerSug(\'fla\')"><option value="">— elegí —</option>' + op(d.ESTADOS, U.ID_ESTADO) + '</select></div>' +
     '<div class="fg"><label class="fl">Dibujo (mm)</label><input class="fi" id="fla-prof" inputmode="decimal"></div><div class="fg"><label class="fl">Presión (PSI)</label><input class="fi" id="fla-pres" inputmode="decimal"></div>' +
-    (FLM_.orden ? '<div class="fg full"><label class="fl">¿Qué hay que hacer con esta cubierta? <span class="tdim">(queda en la orden y va al presupuesto)</span></label><select class="fs" id="fla-hacer" data-nofiltro>' + FLM_HACER.map(function(x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></div>' : '') +
-    '<div class="fg full"><label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="fla-sig" style="width:22px;height:22px"' + (FLM_.relev ? ' checked' : '') + '> Relevamiento: al guardar, seguir con la próxima rueda vacía</label></div></div></div>' +
+    '<div class="fg full" id="fla-obs-w"><label class="fl">Observación de la cubierta <span class="tdim">(ej.: recapada por Vulcan, se cobra en la orden)</span></label><input class="fi" id="fla-obs" maxlength="200"></div>' +
+    (FLM_.orden ? '<div class="fg full" id="fla-hacer-w"><label class="fl">¿Qué hay que hacer con esta cubierta? <span class="tdim">(queda en la orden y va al presupuesto)</span></label><select class="fs" id="fla-hacer" data-nofiltro>' + FLM_HACER.map(function(x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></div>' : '') +
+    '<div class="fg full" id="fla-sig-w"><label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" id="fla-sig" style="width:22px;height:22px"' + (FLM_.relev ? ' checked' : '') + '> Relevamiento: al guardar, seguir con la próxima rueda vacía</label></div></div></div>' +
     '<div class="mf"><button class="btn btn-s" onclick="FLM_.relev=0;closeModal()">' + (FLM_.relev ? 'Terminar relevamiento' : 'Cancelar') + '</button><button class="btn btn-p" id="fla-ok" onclick="flmAltaOk()">Dar de alta y ubicar</button></div>');
-  flmHacerSug('fla');
+  flmHacerSug('fla'); flaComo();
+}
+// Montar ahora (cubierta del cliente) o relevamiento: el montaje no lleva "qué hacer" ni sigue rueda por rueda; el relevamiento no lleva observación
+function flaComo() {
+  var monta = $id('fla-como') && $v('fla-como') === 'MONTA', vis = function(id, v) { var e = $id(id); if (e) e.style.display = v ? '' : 'none'; };
+  vis('fla-obs-w', monta); vis('fla-hacer-w', !monta); vis('fla-sig-w', !monta); if (monta && $id('fla-sig')) $id('fla-sig').checked = false;
+  var b = $id('fla-ok'); if (b) b.textContent = monta ? 'Dar de alta y montar' : 'Dar de alta y ubicar';
 }
 // 02/12/2026: marca de cubierta que no está en la lista: se agrega ahí mismo y queda para las ruedas siguientes
 async function flaMarcaNueva(t, sel) { var r = await abmMarcaRapida(t, sel); if (r && FLM_.d && FLM_.d.MARCAS_CUB && !FLM_.d.MARCAS_CUB.some(function(m) { return String(m.V) === String(r.value); })) { FLM_.d.MARCAS_CUB.push({ V: String(r.value), T: r.text }); FLM_.d.MARCAS_CUB.sort(function(a, b) { return a.T < b.T ? -1 : 1; }); } return r; }
@@ -22884,23 +22896,23 @@ async function flmAltaOk() {
   var s = FLM_.sel, u = flmUnidad(s.eq), b = $id('fla-ok'), km = flmKmDe(s.eq);
   if (!$v('fla-med')) { toast('Elegí la medida', 'r2'); return; } if (!$v('fla-mar')) { toast('Elegí la marca del fabricante', 'r2'); return; }
   if (!$v('fla-est')) { toast('Elegí el estado de la cubierta', 'r2'); return; } if (!$v('fla-km')) { toast('Cargá los km', 'r2'); return; }
-  var o = { ID_EQUIPO: s.eq, ID_POSICION: s.pos, KM: $v('fla-km').replace(/\./g, ''), MEDIDA: $v('fla-med'), ID_MARCA: $v('fla-mar'), DOT: $v('fla-dot').toUpperCase(), MARCA: $v('fla-mk').toUpperCase(), ORIGEN: $v('fla-ori'), ID_ORDEN: FLM_.orden ? FLM_.orden.ID : '',
+  var o = { ID_EQUIPO: s.eq, ID_POSICION: s.pos, KM: $v('fla-km').replace(/\./g, ''), MEDIDA: $v('fla-med'), ID_MARCA: $v('fla-mar'), DOT: $v('fla-dot').toUpperCase(), MARCA: $v('fla-mk').toUpperCase(), ORIGEN: $v('fla-ori'), ID_ORDEN: FLM_.orden ? FLM_.orden.ID : '', MONTA: $v('fla-como') === 'MONTA' ? 1 : 0, OBS_CUB: $v('fla-como') === 'MONTA' ? $v('fla-obs') : '',
     MED: { ID_ESTADO: $v('fla-est'), PROF: $v('fla-prof').replace(',', '.'), PRES: $v('fla-pres').replace(',', '.') } };
   var sig = $id('fla-sig').checked; FLM_.relev = sig ? 1 : 0;
   FLM_.ult = { MEDIDA: o.MEDIDA, ID_MARCA: o.ID_MARCA, ORIGEN: o.ORIGEN, ID_ESTADO: o.MED.ID_ESTADO, KM: $v('fla-km'), EQKM: km.eq || s.eq };
   b.disabled = true; b.textContent = 'Guardando…';
   try { var r = await flEnviar('gsCB_Relevar', o, 'Alta en ' + u.IDENT + ' ' + flmPosCod(s.eq, s.pos) + (o.MARCA ? ' · ' + o.MARCA : ''));
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
-    var hacerA = $id('fla-hacer') ? $v('fla-hacer') : '';
+    var hacerA = $id('fla-hacer') && !o.MONTA ? $v('fla-hacer') : '';
     closeModal();
     if (FLM_.orden && !r.COLA && r.ID_CASCO && hacerA) { try { await flmRelevTareas({ ID_EQUIPO: s.eq, ID_CASCO: r.ID_CASCO, ID_POSICION: s.pos }, hacerA, o.MED.ID_ESTADO); } catch (eT) { toast('La cubierta quedó, pero no se pudo cargar la tarea en la orden: ' + eT.message, 'r2'); } }
     if (r.COLA) toast('📵 Sin señal: ' + u.IDENT + ' ' + flmPosCod(s.eq, s.pos) + ' quedó guardada en el celular', 'w');
-    else toast('Cubierta ' + r.MARCA + ' en ' + u.IDENT + ' ' + flmPosCod(s.eq, s.pos) + ' ✓' + (o.MARCA ? '' : ' · grabale la marca ' + r.MARCA), 'g');
+    else toast('Cubierta ' + r.MARCA + (o.MONTA ? ' montada en ' : ' en ') + u.IDENT + ' ' + flmPosCod(s.eq, s.pos) + (o.MONTA ? ' (queda en la orden)' : '') + ' ✓' + (o.MARCA ? '' : ' · grabale la marca ' + r.MARCA), 'g');
     var nx = sig ? flmProximaVacia(s.eq, s.pos) : null;
     if (!r.COLA) { var eqAct = FLM_.eq; FLM_.sel = null; await flmCargar(eqAct); } else { FLM_.sel = null; flmMapa(); }
     if (sig && nx) { FLM_.sel = { t: 'POS', eq: nx.eq, pos: nx.pos }; flmMapa(); flmAlta(); }
     else if (sig) { FLM_.relev = 0; toast('Relevamiento terminado: no quedan ruedas vacías', 'g'); }
-  } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = 'Dar de alta y ubicar'; } }
+  } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = $id('fla-como') && $v('fla-como') === 'MONTA' ? 'Dar de alta y montar' : 'Dar de alta y ubicar'; } }
 }
 // Enganchar un acoplado / desenganchar (traspaso), con el control de las cubiertas del acoplado
 function flmControlTabla(u) { var d = FLM_.d; return '<div class="fl mt2">Control de las cubiertas del acoplado ' + pcEsc(u ? u.IDENT : '') + ' ' + (u && u.MONT.length ? flBtn('btn-s', '✔ Todas bien', 'document.querySelectorAll(\'.flm-ce\').forEach(function(s){s.value=\'1\'})') : '') + '</div>' +
