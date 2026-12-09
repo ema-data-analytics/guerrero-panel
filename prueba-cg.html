@@ -22834,7 +22834,7 @@ function flmAlta() {
     (FLM_.relev ? '<div class="al mb2" style="background:#e0f2fe;border-color:#0284c7">Relevamiento rueda por rueda: al guardar pasa sola a la próxima rueda vacía, con medida, marca y km de la anterior.</div>' : '') + '<div class="fl-frm">' +
     // 09/12/2026 (Anibal): una cubierta del cliente que se monta ahora (recapada o nueva) va atada a la orden y se cobra; no es un relevamiento
     '<div class="fg full"><label class="fl">¿Cómo llega esta cubierta? *</label><select class="fs" id="fla-como" data-nofiltro onchange="flaComo()">' +
-      (FLM_.orden && !FLM_.relev ? '<option value="MONTA" selected>Se monta ahora: cubierta del cliente (recapada o nueva) · queda en la orden y se cobra</option>' : '') +
+      (FLM_.orden ? '<option value="MONTA" selected>Se monta ahora: cubierta del cliente (recapada o nueva) · queda en la orden y se cobra</option>' : '') +
       '<option value="RELEV">Ya estaba montada y nunca la registramos (relevamiento)</option></select>' +
       (FLM_.orden ? '' : '<div class="tdim" style="font-size:12px;margin-top:4px">Para montar una cubierta nueva del cliente, abrí el mapa desde la orden de servicio (Órdenes de trabajo del taller).</div>') + '</div>' +
     '<div class="fg"><label class="fl">Medida *</label><select class="fs" id="fla-med" data-filtro><option value="">— elegí —</option>' + op(d.MEDIDAS, U.MEDIDA) + '</select></div>' +
