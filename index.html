@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "egr071220263"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cmb091220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -1739,7 +1739,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612080830';
+var EMA_BUILD = '202612091200';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -5748,9 +5748,13 @@ var CMB_F = {}, CMB_ID = {};
 var CMB_TIPOS = ['NAFTA', 'NAFTA PREMIUM', 'GNC', 'DIESEL', 'DIESEL PREMIUM'];
 var CMB_FOTOS = [['SURT', '📷 Surtidor', 'Los litros y el importe a la vista'], ['TAB', '📷 Tablero', 'Los km del cuentakilómetros'], ['TICK', '📷 Comprobante', 'El ticket o la factura, que se lea']];
 function cmbNum(v) { var t = String(v == null ? '' : v).trim(); if (!t) return NaN; if (t.indexOf(',') > -1) t = t.replace(/\./g, '').replace(',', '.'); return parseFloat(t); }
+// 09/12/2026 (Anibal): los litros nunca llevan separador de miles: 19.387 y 19,387 son 19,387 litros (el tique los escribe con punto)
+function cmbLitros(v) { var t = String(v == null ? '' : v).trim().replace(/\s/g, '').replace(',', '.'); if (!t || !/^\d+(\.\d+)?$/.test(t)) return NaN; return parseFloat(t); }
+var CMB_PXL_MIN = 500, CMB_PXL_MAX = 10000;
+function cmbPxlMal(l, p) { var x = p / l; return !(x >= CMB_PXL_MIN && x <= CMB_PXL_MAX); }
 function cmbCampos(pre, o) {
   o = o || {}; var v = o.val || {}, ch = o.choferes || [];
-  CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; }); CMB_CB[pre] = function() { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-tt')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(p / l * 100) / 100) + ' por litro' : ''; };
+  CMB_FOTOS.forEach(function(f) { delete CMB_F[pre + f[0]]; delete CMB_ID[pre + f[0]]; }); CMB_CB[pre] = function() { cmbPxl(pre); };
   var opt = function(l, sel, vacio) { return '<option value="">' + vacio + '</option>' + l.map(function(x) { return '<option value="' + pcEsc(x.V) + '"' + (String(x.V) === String(sel) ? ' selected' : '') + '>' + pcEsc(x.T) + '</option>'; }).join(''); };
   var c = function(lab, html) { return '<div class="fg"><label class="fl">' + lab + ' *</label>' + html + '</div>'; };
   var h = c('Litros', '<input class="fi" id="' + pre + '-lt" inputmode="decimal" placeholder="Ej.: 380" value="' + pcEsc(v.LITROS || '') + '" oninput="cmbTotal(\'' + pre + '\')">') +
@@ -5771,7 +5775,8 @@ function cmbCampos(pre, o) {
         '<input type="file" accept="image/*" capture="environment" style="display:none" onchange="cmbFoto(\'' + pre + '\',\'' + f[0] + '\',this)"></label>'; }).join('') + '</div></div>';
   return h;
 }
-function cmbTotal(pre) { var l = cmbNum($v(pre + '-lt')), p = cmbNum($v(pre + '-tt')), t = $id(pre + '-tot'); if (t) t.value = l > 0 && p > 0 ? fmt(Math.round(p / l * 100) / 100) + ' por litro' : ''; cpbSuma(pre); }
+function cmbTotal(pre) { cmbPxl(pre); if (typeof cpbSuma === 'function') cpbSuma(pre); }
+function cmbPxl(pre) { var l = cmbLitros($v(pre + '-lt')), p = cmbNum($v(pre + '-tt')), t = $id(pre + '-tot'); if (t) { var ok = l > 0 && p > 0, mal = ok && cmbPxlMal(l, p); t.value = ok ? fmt(Math.round(p / l * 100) / 100) + ' por litro' + (mal ? ' — REVISÁ LITROS Y TOTAL' : '') : ''; t.style.color = mal ? '#b91c1c' : ''; t.style.background = mal ? '#fee2e2' : '#f1f5f9'; } }
 function cmbFoto(pre, k, inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   var rd = new FileReader(); rd.onload = function() { var im = new Image(); im.onload = function() {
@@ -5784,13 +5789,14 @@ function cmbFoto(pre, k, inp) {
 // Valida todo, sube las fotos nuevas y devuelve los datos de la carga (o null si falta algo)
 async function cmbLeer(pre, o) {
   o = o || {}; var v = o.val || {}, d = {}, falta = function(t) { toast(t, 'r2'); var e = $id(pre + '-' + t[1]); return null; };
-  d.LITROS = cmbNum($v(pre + '-lt')); if (!(d.LITROS > 0) || d.LITROS > 2000) { toast('Litros: un número mayor que 0', 'r2'); return null; }
+  d.LITROS = cmbLitros($v(pre + '-lt')); if (!(d.LITROS > 0) || d.LITROS > 2000) { toast('Litros: escribí solo los litros, con coma o punto para los decimales (ej.: 19,387)', 'r2'); return null; }
   d.KM = cmbNum(String($v(pre + '-km')).replace(/\./g, '')); if (!(d.KM > 0)) { toast('Faltan los km del tablero', 'r2'); return null; }
   d.TIPO_COMB = $v(pre + '-tc'); if (!d.TIPO_COMB) { toast('Elegí el tipo de combustible', 'r2'); return null; }
   d.LLENO = $v(pre + '-ll'); if (d.LLENO === '') { toast('Marcá si llenó el tanque o no', 'r2'); return null; }
   d.ID_CHOFER = $v(pre + '-ch'); if (!d.ID_CHOFER) { toast('Elegí el chofer', 'r2'); return null; }
   // 02/12/2026: igual que en la app, solo el total del ticket y la foto (el detalle de la factura queda en la foto)
   d.TOTAL = cmbNum($v(pre + '-tt')); if (!(d.TOTAL > 0)) { toast('Falta el total del ticket', 'r2'); return null; }
+  if (cmbPxlMal(d.LITROS, d.TOTAL)) { toast('El precio por litro da ' + fmt(Math.round(d.TOTAL / d.LITROS * 100) / 100) + ': revisá los litros y el total del ticket', 'r2'); return null; }
   d.LUGAR = String($v(pre + '-pn')).trim(); if (d.LUGAR.length < 2) { toast('Falta la estación de servicio', 'r2'); return null; }
   d.TIPO_CPB = 'TICKET'; d.PROV_NOMBRE = d.LUGAR; d.PROV_CUIT = ''; d.COMPROBANTE = String($v(pre + '-co')).trim(); d.PRECIO_LT = Math.round(d.TOTAL / d.LITROS * 100) / 100;
   for (var i = 0; i < CMB_FOTOS.length; i++) { var k = CMB_FOTOS[i][0]; if (k === 'TICK' && !CMB_F[pre + k] && !v['FOTO_' + k]) { toast('Falta la foto: ' + CMB_FOTOS[i][1].replace('📷 ', '').toLowerCase(), 'r2'); return null; } }
