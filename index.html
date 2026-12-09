@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cmb091220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "stk091220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -365,6 +365,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
         <div class="nav-item" data-page="cta-cte-proveedores"><span class="nav-icon"><i class="fas fa-truck"></i></span> Cuenta corriente de proveedores</div>
       </div></div>
       <div class="sb-grp" data-g="stk"><div class="sb-gh" onclick="menuGrupo('stk')"><span class="sb-gi-ic">📦</span><span class="sb-gt">Stock</span><span class="sb-car">›</span></div><div class="sb-gl">
+        <div class="nav-item" data-page="carga-stock"><span class="nav-icon"><i class="fas fa-clipboard-list"></i></span> Cargar stock (inventario)</div>
         <div class="nav-item" data-page="stock-insumos"><span class="nav-icon"><i class="fas fa-box-open"></i></span> Stock de insumos (planta)</div>
         <div class="nav-item" data-page="stock"><span class="nav-icon"><i class="fas fa-boxes"></i></span> Control de stock</div>
         <div class="nav-item" data-page="stock" data-acc="rem-int"><span class="nav-icon"><i class="fas fa-exchange-alt"></i></span> Remito interno (ajuste de stock)</div>
@@ -483,6 +484,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
     <div id="page-ventas" class="hidden"></div>
     <div id="page-taller" class="hidden"></div>
     <div id="page-bienes" class="hidden"></div>
+    <div id="page-carga-stock" class="hidden"></div>
     <div id="page-flota" class="hidden"></div>
     <div id="page-rpt-costo-cubiertas" class="hidden"></div>
     <div id="page-inteligencia" class="hidden"></div>
@@ -806,7 +808,7 @@ var PAGINA_MODULO = {
   'estado-resultados':'REPORTES', 'rpt-ventas':'REPORTES', 'rpt-produccion':'REPORTES', 'rpt-gastos':'REPORTES',
   'rpt-costo-cubiertas':'REPORTES', 'rpt-diferencias-precios':'REPORTES', 'rpt-dibujos':'REPORTES', 'inteligencia':'REPORTES',
   'objetivo':'REPORTES', 'clientes-analisis':'REPORTES', 'rentabilidad':'REPORTES', 'iva-control':'REPORTES',
-  'stock':'STOCK', 'bienes':'STOCK', 'recapados':'PRODUCCION', 'seguridad':'SEGURIDAD', 'agenda':'SEGURIDAD', 'bitacora':'SEGURIDAD',
+  'stock':'STOCK', 'bienes':'STOCK', 'carga-stock':'STOCK', 'recapados':'PRODUCCION', 'seguridad':'SEGURIDAD', 'agenda':'SEGURIDAD', 'bitacora':'SEGURIDAD',
   'configuracion':'CONFIGURACION', 'gsheets':'CONFIGURACION', 'backup-page':'CONFIGURACION'
 };
 
@@ -1438,6 +1440,7 @@ function getPage(name) {
     'flota': function(){ if(typeof renderFlota!=='undefined') renderFlota(); },
     'stock': function(){ if(typeof renderStock!=='undefined') renderStock(); },
     'bienes': function(){ if(typeof renderBienes!=='undefined') renderBienes(); },
+    'carga-stock': function(){ if(typeof renderCargaStock!=='undefined') renderCargaStock(); },
     'seguridad': typeof renderSeguridad !== 'undefined' ? renderSeguridad : null,
     'agenda': function(){ if(typeof renderAgenda!=='undefined') renderAgenda(); },
     'pruebas': function(){ if(typeof renderPruebas!=='undefined') renderPruebas(); },
@@ -1739,7 +1742,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612091200';
+var EMA_BUILD = '202612091330';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -10007,6 +10010,7 @@ function insForm(id) {
       closeModal();
       _mcDel('m_insumos');
       INS_.d = await gsRun('gsINS_Datos'); INS_.d.hecho = [];
+      if (typeof INS_ALTA_CB === 'function') { var cbA = INS_ALTA_CB; INS_ALTA_CB = null; if (!x && $id('page-carga-stock') && !$id('page-carga-stock').classList.contains('hidden')) { cbA(r.ID_INSUMO); return; } }
       if (!x) { INS_.filtro.q = r.ID_INSUMO; INS_.filtro.estado = 'ACTIVOS'; INS_.filtro.rubro = ''; INS_.filtro.uso = ''; }
       insPintar();
     } catch (e) { toast('Error: ' + e.message, 'r2'); b.disabled = false; }
@@ -19478,6 +19482,216 @@ function mpCum(tabs) {
 // Cada bien tiene su etiqueta B-0001 y está en un lugar (Planta / Güemes). Alta con foto, traslado con la firma de quien recibe
 // (remito TB-00001 para imprimir), baja con motivo y listado por lugar para controlar. Nada se borra.
 // ════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════
+// CARGAR STOCK (INVENTARIO) — 09/12/2026 (Anibal)
+// Se carga lo que dice el papel o el Word. El sistema muestra en qué cambia y graba solo las diferencias,
+// con quién lo cargó y cuándo. La lógica y los controles están en la base (stk_carga_*).
+// ══════════════════════════════════════════════════════════════════
+var CG_ = { tipo: 'INS_PLANTA', suc: 'PLANTA', d: null, cant: {}, q: '', rubro: '', filtro: '', vista: 'cargar', lim: 300, fija: false };
+var CG_TIPOS = { INS_PLANTA: 'Insumos de planta', INS_OFICINA: 'Depósito de oficina', ART: 'Cubiertas y artículos' };
+var CG_SUCS = { PLANTA: 'Planta', GUEMES: 'Güemes', SALTA: 'Salta' };
+function cgN(n) { n = Number(n) || 0; return n.toLocaleString('es-AR', { maximumFractionDigits: 3 }); }
+function cgClave() { return 'cg_borrador_' + CG_.tipo + '_' + CG_.suc; }
+function cgGuardarBorrador() { try { localStorage.setItem(cgClave(), JSON.stringify(CG_.cant)); } catch (e) {} }
+function cgLeerBorrador() { try { var s = localStorage.getItem(cgClave()); CG_.cant = s ? (JSON.parse(s) || {}) : {}; } catch (e) { CG_.cant = {}; } }
+function cgBorrarBorrador() { try { localStorage.removeItem(cgClave()); } catch (e) {} }
+function cgNum(v) { var t = String(v == null ? '' : v).trim().replace(/\s/g, ''); if (t === '') return null; if (t.indexOf(',') !== -1) t = t.replace(/\./g, '').replace(',', '.'); if (!/^\d+(\.\d+)?$/.test(t)) return NaN; return parseFloat(t); }
+
+async function renderCargaStock() {
+  var el = $id('page-carga-stock'); if (!el) return;
+  if (SES && SES.suc && SES.suc !== 'TODAS') { CG_.fija = true; CG_.suc = String(SES.suc).toUpperCase(); CG_.tipo = 'ART'; }
+  el.innerHTML = '<div class="mb3" style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:20px;font-weight:800">📝 Cargar stock (inventario)</span>' +
+    '<span class="tdim" style="font-size:13px">Escribí la cantidad que dice el papel. El sistema muestra en qué cambia y graba solo las diferencias.</span></div>' +
+    '<div class="flex gap2 mb3" style="flex-wrap:wrap"><button class="btn" id="cg-v1" onclick="CG_.vista=\'cargar\';cgPintar()">✏️ Cargar</button><button class="btn" id="cg-v2" onclick="CG_.vista=\'hechas\';cgPintar()">📋 Cargas hechas</button></div>' +
+    '<div id="cg-body"><div class="tdim" style="padding:20px">Cargando…</div></div>';
+  if (CG_.vista === 'cargar') await cgRecargar(); else cgPintar();
+}
+async function cgRecargar() {
+  var b = $id('cg-body'); if (b) b.innerHTML = '<div class="tdim" style="padding:20px">Cargando la lista…</div>';
+  try {
+    var r = await gsRun('gsSTK_CargaLista', CG_.tipo, CG_.suc);
+    if (!r || !r.ok) { if (b) b.innerHTML = '<div class="al al-r">' + pcEsc((r && r.error) || 'No se pudo cargar la lista') + '</div>'; return; }
+    CG_.d = r; if (r.SUC_FIJA) { CG_.fija = true; CG_.suc = r.SUCURSAL; }
+  } catch (e) { if (b) b.innerHTML = '<div class="al al-r">' + pcEsc(e.message) + '</div>'; return; }
+  cgLeerBorrador();
+  cgPintar();
+}
+function cgPintar() {
+  var v1 = $id('cg-v1'), v2 = $id('cg-v2');
+  if (v1) v1.className = 'btn ' + (CG_.vista === 'cargar' ? 'btn-p' : 'btn-s');
+  if (v2) v2.className = 'btn ' + (CG_.vista === 'hechas' ? 'btn-p' : 'btn-s');
+  if (CG_.vista === 'hechas') { cgHechas(); return; }
+  if (!CG_.d) { cgRecargar(); return; }
+  var b = $id('cg-body'); if (!b) return;
+  var tipos = Object.keys(CG_TIPOS).filter(function(k) { return !CG_.fija || k === 'ART'; });
+  var selT = '<select class="fs" id="cg-tipo" onchange="cgCambiar(\'tipo\',this.value)">' + tipos.map(function(k) { return '<option value="' + k + '"' + (CG_.tipo === k ? ' selected' : '') + '>' + CG_TIPOS[k] + '</option>'; }).join('') + '</select>';
+  var selS = CG_.tipo === 'ART' ? '<div class="fg"><label class="fl">Dónde</label><select class="fs" id="cg-suc" onchange="cgCambiar(\'suc\',this.value)"' + (CG_.fija ? ' disabled' : '') + '>' +
+    Object.keys(CG_SUCS).map(function(k) { return '<option value="' + k + '"' + (CG_.suc === k ? ' selected' : '') + '>' + CG_SUCS[k] + '</option>'; }).join('') + '</select></div>' : '';
+  var rubros = {}; CG_.d.filas.forEach(function(f) { if (f.rubro) rubros[f.rubro] = 1; });
+  var selR = '<select class="fs" id="cg-rubro" onchange="CG_.rubro=this.value;CG_.lim=300;cgTabla()"><option value="">Todos los rubros</option>' + Object.keys(rubros).sort().map(function(r) { return '<option' + (CG_.rubro === r ? ' selected' : '') + '>' + pcEsc(r) + '</option>'; }).join('') + '</select>';
+  var selF = '<select class="fs" id="cg-filtro" onchange="CG_.filtro=this.value;CG_.lim=300;cgTabla()">' +
+    [['', 'Todos'], ['stock', 'Solo los que tienen stock'], ['cargados', 'Solo lo que ya escribí']].map(function(o) { return '<option value="' + o[0] + '"' + (CG_.filtro === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+  b.innerHTML = '<div class="card" style="padding:12px;margin-bottom:10px"><div class="fr" style="flex-wrap:wrap;gap:10px;align-items:flex-end">' +
+    '<div class="fg"><label class="fl">Qué cargás</label>' + selT + '</div>' + selS +
+    '<div class="fg" style="flex:2;min-width:200px"><label class="fl">Buscar</label><input class="fi" id="cg-q" placeholder="Nombre o código" value="' + pcEsc(CG_.q) + '" oninput="CG_.q=this.value;CG_.lim=300;cgTabla()"/></div>' +
+    '<div class="fg"><label class="fl">Rubro</label>' + selR + '</div><div class="fg"><label class="fl">Ver</label>' + selF + '</div>' +
+    (CG_.tipo !== 'ART' ? '<div class="fg"><button class="btn btn-s" onclick="cgAltaInsumo()">➕ Dar de alta un insumo que no está</button></div>' : '') +
+    '</div>' + (CG_.tipo === 'ART' ? '<div class="tdim" style="font-size:12px;margin-top:6px">Si una cubierta o artículo no está en la lista, dalo de alta en el menú Artículos y volvé a esta pantalla.</div>' : '') +
+    '<div class="tdim" style="font-size:12px;margin-top:4px">Lo que dejes en blanco no se toca. Escribí 0 si no hay ninguno. Lo escrito queda guardado en esta computadora hasta que grabes.</div></div>' +
+    '<div id="cg-tabla"></div>' +
+    '<div id="cg-pie" style="position:sticky;bottom:0;background:var(--surface);border-top:2px solid var(--border);padding:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;z-index:5"></div>';
+  cgTabla();
+}
+function cgCambiar(k, v) {
+  if (k === 'tipo') { CG_.tipo = v; if (v !== 'ART' && !CG_.fija) CG_.suc = 'PLANTA'; }
+  else CG_.suc = v;
+  CG_.rubro = ''; CG_.filtro = ''; CG_.q = ''; CG_.lim = 300; CG_.d = null;
+  cgRecargar();
+}
+function cgFiltradas() {
+  var q = uibNorm(CG_.q);
+  return CG_.d.filas.filter(function(f) {
+    if (CG_.rubro && f.rubro !== CG_.rubro) return false;
+    if (CG_.filtro === 'stock' && !(Number(f.sistema) !== 0)) return false;
+    if (CG_.filtro === 'cargados' && CG_.cant[f.codigo] === undefined) return false;
+    if (q && uibNorm(f.codigo + ' ' + f.nombre).indexOf(q) === -1) return false;
+    return true;
+  });
+}
+function cgCambio(f) {
+  var c = CG_.cant[f.codigo]; if (c === undefined) return null;
+  var n = cgNum(c); if (n === null) return null; if (isNaN(n)) return NaN;
+  return Math.round((n - (Number(f.sistema) || 0)) * 1000) / 1000;
+}
+function cgCelda(f) {
+  var d = cgCambio(f);
+  if (d === null) return '<span class="tdim">—</span>';
+  if (isNaN(d)) return '<span style="color:#b91c1c;font-weight:700">Número mal escrito</span>';
+  if (d === 0) return '<span style="color:#16a34a">Igual</span>';
+  return '<b style="color:' + (d > 0 ? '#16a34a' : '#b91c1c') + '">' + (d > 0 ? '+' : '') + cgN(d) + '</b>';
+}
+function cgTabla() {
+  var t = $id('cg-tabla'); if (!t) return;
+  var L = cgFiltradas(), ver = L.slice(0, CG_.lim);
+  var h = '<div class="tw"><table class="tbl"><thead><tr><th>Código</th><th>Nombre</th><th>Rubro</th><th style="text-align:right">En el sistema</th><th style="width:150px">Cantidad del papel</th><th style="text-align:right">Cambio</th></tr></thead><tbody>';
+  ver.forEach(function(f) {
+    var c = CG_.cant[f.codigo], id = pcEsc(f.codigo);
+    h += '<tr><td style="white-space:nowrap">' + id + '</td><td>' + pcEsc(f.nombre) + '</td><td class="tdim" style="font-size:12px">' + pcEsc(f.rubro) + '</td>' +
+      '<td style="text-align:right;white-space:nowrap">' + cgN(f.sistema) + ' ' + pcEsc(f.unidad) + '</td>' +
+      '<td><input class="fi" inputmode="decimal" style="text-align:right;padding:4px 6px" data-cg="' + id + '" value="' + (c === undefined ? '' : pcEsc(c)) + '" oninput="cgEscribir(this)"/></td>' +
+      '<td style="text-align:right;white-space:nowrap" id="cg-d-' + id + '">' + cgCelda(f) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  if (!L.length) h = '<div class="al">No hay nada con ese filtro.</div>';
+  else if (L.length > ver.length) h += '<div style="padding:10px;text-align:center"><span class="tdim">Se ven ' + ver.length + ' de ' + L.length + '. Escribí en el buscador o </span><button class="btn btn-sm btn-s" onclick="CG_.lim+=300;cgTabla()">ver 300 más</button></div>';
+  t.innerHTML = h;
+  cgPie();
+}
+function cgEscribir(inp) {
+  var cod = inp.getAttribute('data-cg'), v = inp.value;
+  if (String(v).trim() === '') delete CG_.cant[cod]; else CG_.cant[cod] = v;
+  cgGuardarBorrador();
+  var f = null; for (var i = 0; i < CG_.d.filas.length; i++) if (CG_.d.filas[i].codigo === cod) { f = CG_.d.filas[i]; break; }
+  var c = document.getElementById('cg-d-' + cod); if (c && f) c.innerHTML = cgCelda(f);
+  cgPie();
+}
+function cgResumen() {
+  var r = { escritos: 0, cambian: 0, mal: [], items: [], cambios: [] };
+  CG_.d.filas.forEach(function(f) {
+    if (CG_.cant[f.codigo] === undefined) return;
+    var n = cgNum(CG_.cant[f.codigo]); if (n === null) return;
+    r.escritos++;
+    if (isNaN(n)) { r.mal.push(f); return; }
+    r.items.push({ codigo: f.codigo, cantidad: n });
+    var d = Math.round((n - (Number(f.sistema) || 0)) * 1000) / 1000;
+    if (d !== 0) { r.cambian++; r.cambios.push({ f: f, n: n, d: d }); }
+  });
+  return r;
+}
+function cgPie() {
+  var p = $id('cg-pie'); if (!p) return;
+  var r = cgResumen();
+  p.innerHTML = '<div style="flex:1;min-width:200px"><b>' + r.escritos + '</b> renglón' + (r.escritos === 1 ? '' : 'es') + ' escrito' + (r.escritos === 1 ? '' : 's') + ' · <b>' + r.cambian + '</b> cambia' + (r.cambian === 1 ? '' : 'n') +
+    (r.mal.length ? ' · <b style="color:#b91c1c">' + r.mal.length + ' mal escrito' + (r.mal.length === 1 ? '' : 's') + '</b>' : '') + '</div>' +
+    (r.escritos ? '<button class="btn btn-s" onclick="cgLimpiar()">Borrar lo escrito</button>' : '') +
+    '<button class="btn btn-p" onclick="cgConfirmar()"' + (r.escritos && !r.mal.length ? '' : ' disabled') + '>💾 Grabar</button>';
+}
+function cgLimpiar() {
+  showModal('<div class="mh"><span class="mt">Borrar lo escrito</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2"><p>¿Borrar todas las cantidades escritas en esta lista? Todavía no se grabó nada.</p></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">No</button><button class="btn btn-p" onclick="closeModal();CG_.cant={};cgBorrarBorrador();cgTabla()">Sí, borrar</button></div>');
+}
+function cgConfirmar() {
+  var r = cgResumen();
+  if (!r.escritos) { toast('No escribiste ninguna cantidad', 'r2'); return; }
+  if (r.mal.length) { toast('Hay cantidades mal escritas: corregilas antes de grabar', 'r2'); return; }
+  var lugar = CG_TIPOS[CG_.tipo] + (CG_.tipo === 'ART' ? ' · ' + CG_SUCS[CG_.suc] : '');
+  var lista = r.cambios.length ? '<div class="tw" style="max-height:45vh;overflow:auto"><table class="tbl"><thead><tr><th>Nombre</th><th style="text-align:right">Sistema</th><th style="text-align:right">Papel</th><th style="text-align:right">Cambio</th></tr></thead><tbody>' +
+    r.cambios.map(function(x) { return '<tr><td>' + pcEsc(x.f.nombre) + ' <span class="tdim" style="font-size:11px">' + pcEsc(x.f.codigo) + '</span></td><td style="text-align:right">' + cgN(x.f.sistema) + '</td><td style="text-align:right"><b>' + cgN(x.n) + '</b></td><td style="text-align:right;color:' + (x.d > 0 ? '#16a34a' : '#b91c1c') + '"><b>' + (x.d > 0 ? '+' : '') + cgN(x.d) + '</b></td></tr>'; }).join('') +
+    '</tbody></table></div>' : '<div class="al">Todo lo escrito coincide con el sistema: se graba la carga como control, sin cambiar el stock.</div>';
+  showModal('<div class="mh"><span class="mt">Grabar carga de stock</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    '<p><b>' + pcEsc(lugar) + '</b>: ' + r.escritos + ' renglón' + (r.escritos === 1 ? '' : 'es') + ', <b>' + r.cambian + '</b> cambia' + (r.cambian === 1 ? '' : 'n') + '.</p>' + lista +
+    '<div class="fg" style="margin-top:8px"><label class="fl">Observación (opcional)</label><input class="fi" id="cg-obs" placeholder="Ej: conteo del 04/12, hoja de Seba"/></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Volver</button><button class="btn btn-p" id="cg-ok">💾 Grabar</button></div>');
+  $id('cg-ok').addEventListener('click', async function() {
+    var bt = this; bt.disabled = true; bt.textContent = 'Grabando…';
+    try {
+      var res = await gsRun('gsSTK_CargaGrabar', { TIPO: CG_.tipo, SUC: CG_.suc, OBS: $v('cg-obs'), ITEMS: r.items });
+      if (!res || !res.ok) { toast((res && res.error) || 'No se pudo grabar', 'r2'); bt.disabled = false; bt.textContent = '💾 Grabar'; return; }
+      closeModal(); cgBorrarBorrador(); CG_.cant = {};
+      toast('Carga N° ' + res.id_carga + ' grabada: ' + res.cambios + ' cambio' + (res.cambios === 1 ? '' : 's') + ' ✓', 'g');
+      if (typeof _mcDel === 'function') { _mcDel('insumos_movimientos'); _mcDel('stock_movimientos'); _mcDel('bd_articulos'); }
+      CG_.d = null; await cgRecargar();
+      cgVer(res.id_carga);
+    } catch (e) { toast('Error: ' + e.message, 'r2'); bt.disabled = false; bt.textContent = '💾 Grabar'; }
+  });
+}
+async function cgHechas() {
+  var b = $id('cg-body'); if (!b) return;
+  b.innerHTML = '<div class="tdim" style="padding:20px">Cargando…</div>';
+  try {
+    var r = await gsRun('gsSTK_CargaHist', null);
+    if (!r || !r.ok) { b.innerHTML = '<div class="al al-r">' + pcEsc((r && r.error) || 'No se pudo cargar') + '</div>'; return; }
+    if (!r.cargas.length) { b.innerHTML = '<div class="al">Todavía no hay cargas de stock grabadas.</div>'; return; }
+    b.innerHTML = '<div class="tw"><table class="tbl"><thead><tr><th>N°</th><th>Fecha</th><th>Qué</th><th>Dónde</th><th>Cargó</th><th style="text-align:right">Renglones</th><th style="text-align:right">Cambios</th><th>Observación</th><th></th></tr></thead><tbody>' +
+      r.cargas.map(function(c) { return '<tr><td>' + c.id + '</td><td style="white-space:nowrap">' + pcEsc(c.fecha) + '</td><td>' + pcEsc(CG_TIPOS[c.tipo] || c.tipo) + '</td><td>' + pcEsc(CG_SUCS[c.sucursal] || c.sucursal) + '</td><td>' + pcEsc(c.usuario) + '</td>' +
+        '<td style="text-align:right">' + c.renglones + '</td><td style="text-align:right">' + c.cambios + '</td><td>' + pcEsc(c.observacion || '') + '</td><td><button class="btn btn-sm btn-s" onclick="cgVer(' + c.id + ')">Ver / imprimir</button></td></tr>'; }).join('') +
+      '</tbody></table></div>';
+  } catch (e) { b.innerHTML = '<div class="al al-r">' + pcEsc(e.message) + '</div>'; }
+}
+async function cgVer(id) {
+  try {
+    var r = await gsRun('gsSTK_CargaHist', id);
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo abrir la carga', 'r2'); return; }
+    CG_.ultima = r;
+    var filas = r.detalle.map(function(d) { var df = Number(d.diferencia) || 0; return '<tr><td>' + pcEsc(d.codigo) + '</td><td>' + pcEsc(d.nombre) + '</td><td style="text-align:right">' + cgN(d.antes) + '</td><td style="text-align:right"><b>' + cgN(d.cargado) + '</b> ' + pcEsc(d.unidad || '') + '</td><td style="text-align:right;color:' + (df > 0 ? '#16a34a' : df < 0 ? '#b91c1c' : 'inherit') + '">' + (df === 0 ? 'Igual' : (df > 0 ? '+' : '') + cgN(df)) + '</td></tr>'; }).join('');
+    showModal('<div class="mh"><span class="mt">Carga de stock N° ' + r.id + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+      '<p>' + pcEsc(r.fecha) + ' · ' + pcEsc(CG_TIPOS[r.tipo] || r.tipo) + ' · ' + pcEsc(CG_SUCS[r.sucursal] || r.sucursal) + ' · cargó <b>' + pcEsc(r.usuario) + '</b>' + (r.observacion ? ' · ' + pcEsc(r.observacion) : '') + '</p>' +
+      '<p>' + r.renglones + ' renglones, <b>' + r.cambios + '</b> cambiaron.</p>' +
+      '<div class="tw" style="max-height:55vh;overflow:auto"><table class="tbl"><thead><tr><th>Código</th><th>Nombre</th><th style="text-align:right">Había</th><th style="text-align:right">Cargado</th><th style="text-align:right">Cambio</th></tr></thead><tbody>' + filas + '</tbody></table></div></div>' +
+      '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button><button class="btn btn-p" onclick="cgImprimir()">🖨 Imprimir</button></div>', 'md-lg');
+  } catch (e) { toast('Error: ' + e.message, 'r2'); }
+}
+function cgImprimir() {
+  var r = CG_.ultima; if (!r) return;
+  var tit = 'Carga de stock N° ' + r.id + ' — ' + (CG_TIPOS[r.tipo] || r.tipo) + ' · ' + (CG_SUCS[r.sucursal] || r.sucursal);
+  var cuerpo = '<p>' + pcEsc(r.fecha) + ' · Cargó: ' + pcEsc(r.usuario) + (r.observacion ? ' · ' + pcEsc(r.observacion) : '') + ' · ' + r.renglones + ' renglones, ' + r.cambios + ' cambiaron</p>' +
+    '<table class="res"><thead><tr><th>Código</th><th>Nombre</th><th style="text-align:right">Había</th><th style="text-align:right">Cargado</th><th style="text-align:right">Cambio</th></tr></thead><tbody>' +
+    r.detalle.map(function(d) { var df = Number(d.diferencia) || 0; return '<tr><td>' + pcEsc(d.codigo) + '</td><td>' + pcEsc(d.nombre) + '</td><td style="text-align:right">' + cgN(d.antes) + '</td><td style="text-align:right">' + cgN(d.cargado) + ' ' + pcEsc(d.unidad || '') + '</td><td style="text-align:right">' + (df === 0 ? 'Igual' : (df > 0 ? '+' : '') + cgN(df)) + '</td></tr>'; }).join('') + '</tbody></table>';
+  var h = (typeof pcEncImp === 'function' ? pcEncImp(tit, r.fecha, r.renglones + ' renglones') : '<h1>' + pcEsc(tit) + '</h1>') + cuerpo;
+  pcImprimir('Carga de stock ' + r.id, h, false);
+}
+// Alta de un insumo sin salir de la pantalla: usa el formulario de Insumos y lo deja en el depósito elegido
+async function cgAltaInsumo() {
+  try { if (!INS_.d) { INS_.d = await gsRun('gsINS_Datos'); INS_.d.hecho = []; } } catch (e) { toast('No se pudo abrir el formulario: ' + e.message, 'r2'); return; }
+  var dep = CG_.tipo === 'INS_OFICINA' ? 'OFICINA' : 'PLANTA';
+  INS_ALTA_CB = async function(id) {
+    if (dep === 'OFICINA') { try { var r = await gsRun('gsSTK_InsDeposito', id, 'OFICINA'); if (!r || !r.ok) toast((r && r.error) || 'No se pudo pasar al depósito de oficina', 'r2'); } catch (e) { toast('Error: ' + e.message, 'r2'); } }
+    CG_.q = id; CG_.d = null; await cgRecargar();
+  };
+  insForm();
+}
+var INS_ALTA_CB = null;
+
 var BI_ = { d: null, vista: 'bienes', lugar: '', tipo: '', q: '', bajas: false, foto: '', firmaHay: false };
 (function() { var st = document.createElement('style');
   st.textContent = '.bi-bd{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}.bi-g{background:#dcfce7;color:#166534}.bi-o{background:#ffedd5;color:#9a3412}.bi-x{background:#e5e7eb;color:#374151}.bi-r{background:#fee2e2;color:#991b1b}' +
