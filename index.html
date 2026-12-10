@@ -4043,7 +4043,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101100';
+var EMA_BUILD = '202612101200';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6829,25 +6829,93 @@ async function vrArmar() {
     vbAbrir(r.ID_BOR);
   } catch (e) { toast(e.message || e, 'r2'); b.disabled = false; }
 }
-// ── Remitos de venta ──
+// ── Remitos de venta (10/12/2026: pantalla con el formato estándar — arriba filtros y «+», abajo la grilla con las acciones de cada renglón) ──
+var VRL_ = { f: { desde: '', hasta: '', q: '', est: 'TODOS', ori: 'TODOS' }, pag: 0, lista: null };
+var VRL_POR_PAG = 20;
 async function vrRemitos() {
-  // si ya estaba abierta (se recarga después de anular o entregar), se cierra esa: si no, quedaban dos y la de arriba se trababa en «Cargando…» (21/11/2026)
+  var el = $id('page-ventas'); if (!el) return;
+  // si quedó abierta una ventana vieja de remitos, se cierra (antes Remitos era una ventana)
   var vie = $id('vr-rl'), vmo = vie ? vie.closest('.mo') : null; if (vmo) vmo.remove();
-  var html = '<div class="mh"><span class="mt"><i class="fas fa-truck" style="color:var(--accent)"></i> Remitos</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2" id="vr-rl"><div class="tdim tc" style="padding:16px">Cargando…</div></div>' +
-    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button><button class="btn btn-p" onclick="vrNuevo()"><i class="fas fa-plus"></i> Nuevo remito</button></div>';
-  showModal(html, 'md-lg');
+  var F = VRL_.f;
+  el.innerHTML =
+    '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-truck" style="color:var(--accent)"></i> Remitos</div>' +
+    '<div class="page-sub">REMITOS DE VENTA Y DE PRODUCCIÓN · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="vbLista()"><i class="fas fa-arrow-left"></i> Ventas</button>' +
+    '<button class="btn btn-s" onclick="vrFacturar()"><i class="fas fa-file-invoice"></i> Facturar remitos</button>' +
+    '<button class="btn btn-p" onclick="vrNuevo()"><i class="fas fa-plus"></i> Nuevo remito</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="vrl-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="vrlSet(\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="vrl-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="vrlSet(\'hasta\',this.value)"></div>' +
+    '<div style="flex:1;min-width:220px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="vrl-q" class="fi" style="width:100%" placeholder="Cliente, N° de remito, producto o factura" value="' + vEsc(F.q) + '" oninput="vrlSet(\'q\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select id="vrl-est" class="fs" onchange="vrlSet(\'est\',this.value)">' +
+      [['TODOS', 'Todos'], ['SIN', 'Sin facturar'], ['FAC', 'Facturados'], ['DEV', 'Devolución (no se factura)'], ['ANU', 'Anulados']].map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Origen</div><select id="vrl-ori" class="fs" onchange="vrlSet(\'ori\',this.value)">' +
+      [['TODOS', 'Todos'], ['VENTA', 'Venta'], ['PRODUCCION', 'Producción']].map(function(o) { return '<option value="' + o[0] + '"' + (F.ori === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><button class="btn btn-s" onclick="vrlLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="vrl-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Remito</th><th>Origen</th><th>Cliente</th><th>Qué se entregó</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="vrl-body"><tr><td colspan="7" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="vrl-nav2" style="padding:6px 12px"></div></div></div>';
   try {
-    var r = await gsRun('gsFP_RemitosVenta'); var el = $id('vr-rl');
-    if (!r || !r.ok) { el.innerHTML = '<div class="al al-r">' + vEsc((r && r.error) || 'No se pudo') + '</div>'; return; }
-    if (!r.REMITOS.length) { el.innerHTML = '<div class="al al-b">Todavía no hay remitos. Los de producción salen solos al entregar; con «Nuevo remito» se entrega mercadería sin factura y se factura después.</div>'; return; }
-    window.VR_LISTA = r.REMITOS;
-    el.innerHTML = '<div class="tw tw-cards"><table><thead><tr><th>Remito</th><th>Fecha</th><th>Cliente</th><th>Qué se entregó</th><th>Estado</th><th></th></tr></thead><tbody>' + r.REMITOS.map(function(x) {
-      var soloDev = (x.CUBS || []).length && x.CUBS.every(function(t) { return t.RESULTADO !== 'TERMINADA'; });
-      var est = x.ESTADO === 'ANULADO' ? '<span class="badge b-red">Anulado</span>' : (x.FACTURA ? '<span class="badge b-green">' + vEsc(x.FACTURA) + '</span>' : (soloDev ? '<span class="badge">Devolución: no se factura</span>' : '<span class="badge b-yellow">Sin facturar</span>')) + (x.FOTO_FIRMA ? ' <span class="badge b-green">Entregado con foto</span>' : '');
-      return '<tr><td><b>' + vEsc(x.NRO) + '</b></td><td>' + vrFecha(x.FECHA) + '</td><td>' + vEsc(x.CLIENTE) + '</td><td>' + x.ITEMS.map(function(i) { return vEsc(i.CANT) + ' × ' + vEsc(i.NOMBRE); }).join('<br>') + '</td><td>' + est + '</td>' +
-        '<td style="white-space:nowrap">' + (x.ESTADO !== 'ANULADO' ? '<button class="btn btn-s btn-sm" title="Imprimir remito" onclick="vrImprimir(' + x.ID_REMITO + ')"><i class="fas fa-print"></i></button> ' : '') + (x.ESTADO !== 'ANULADO' && !x.FOTO_FIRMA ? '<button class="btn btn-s btn-sm" title="Cargar foto del remito firmado" onclick="vrFoto(' + x.ID_REMITO + ')"><i class="fas fa-camera"></i></button> ' : '') + (x.FOTO_FIRMA ? '<button class="btn btn-s btn-sm" title="Ver remito firmado" onclick="asVerImg(' + Number(x.FOTO_FIRMA) + ',\'Remito ' + vEsc(x.NRO) + '\')"><i class="fas fa-image"></i></button> ' : '') + (x.ESTADO !== 'ANULADO' && !x.FACTURA && x.ORIGEN !== 'PRODUCCION' ? '<button class="btn btn-s btn-sm" onclick="vrAnular(' + x.ID_REMITO + ',\'' + vEsc(x.NRO) + '\')">Anular</button>' : '') + '</td></tr>';
-    }).join('') + '</tbody></table></div>';
-  } catch (e) { toast(e.message || e, 'r2'); }
+    var r = await gsRun('gsFP_RemitosVenta');
+    if (!r || !r.ok) { $id('vrl-body').innerHTML = '<tr><td colspan="7"><div class="al al-r">' + vEsc((r && r.error) || 'No se pudieron leer los remitos') + '</div></td></tr>'; return; }
+    window.VR_LISTA = r.REMITOS; VRL_.lista = r.REMITOS;
+    vrlTabla();
+  } catch (e) { $id('vrl-body').innerHTML = '<tr><td colspan="7"><div class="al al-r">' + vEsc(e.message || e) + '</div></td></tr>'; }
+}
+function vrlSet(k, v) { VRL_.f[k] = v; VRL_.pag = 0; vrlTabla(); }
+function vrlLimpiar() { VRL_.f = { desde: '', hasta: '', q: '', est: 'TODOS', ori: 'TODOS' }; VRL_.pag = 0; vrRemitos(); }
+function vrlPag(d) { VRL_.pag += d; vrlTabla(); }
+function vrlSoloDev(x) { return (x.CUBS || []).length && x.CUBS.every(function(t) { return t.RESULTADO !== 'TERMINADA'; }); }
+function vrlEstado(x) { return x.ESTADO === 'ANULADO' ? 'ANU' : (x.FACTURA ? 'FAC' : (vrlSoloDev(x) ? 'DEV' : 'SIN')); }
+function vrlFiltrar() {
+  var F = VRL_.f, q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  return (VRL_.lista || []).filter(function(x) {
+    if (d0 && x.FECHA < d0) return false; if (d1 && x.FECHA > d1) return false;
+    if (F.est !== 'TODOS' && vrlEstado(x) !== F.est) return false;
+    if (F.ori !== 'TODOS' && x.ORIGEN !== F.ori) return false;
+    if (!q) return true;
+    var t = (x.NRO + ' ' + x.CLIENTE + ' ' + (x.FACTURA || '') + ' ' + x.ITEMS.map(function(i) { return i.NOMBRE + ' ' + (i.CODIGO || ''); }).join(' ')).toLowerCase();
+    return t.indexOf(q) !== -1;
+  });
+}
+function vrlTabla() {
+  var tb = $id('vrl-body'); if (!tb || !VRL_.lista) return;
+  var fil = vrlFiltrar(), pags = Math.max(1, Math.ceil(fil.length / VRL_POR_PAG));
+  if (VRL_.pag > pags - 1) VRL_.pag = pags - 1; if (VRL_.pag < 0) VRL_.pag = 0;
+  var pg = fil.slice(VRL_.pag * VRL_POR_PAG, (VRL_.pag + 1) * VRL_POR_PAG);
+  tb.innerHTML = !pg.length ? '<tr><td colspan="7" class="tc tdim" style="padding:16px">' + (VRL_.lista.length ? 'No hay remitos con esos filtros.' : 'Todavía no hay remitos. Los de producción salen solos al entregar; con «Nuevo remito» se entrega mercadería sin factura y se factura después.') + '</td></tr>' :
+    pg.map(function(x) {
+      var e = vrlEstado(x), an = e === 'ANU';
+      var est = e === 'ANU' ? '<span class="badge b-red">Anulado</span>' : (e === 'FAC' ? '<span class="badge b-green">' + vEsc(x.FACTURA) + '</span>' : (e === 'DEV' ? '<span class="badge">Devolución: no se factura</span>' : '<span class="badge b-yellow">Sin facturar</span>')) +
+        (x.FOTO_FIRMA ? ' <span class="badge b-green">Firmado</span>' : '');
+      var items = x.ITEMS.slice(0, 3).map(function(i) { return vEsc(i.CANT) + ' × ' + vEsc(i.NOMBRE); }).join('<br>') + (x.ITEMS.length > 3 ? '<div class="tdim" style="font-size:11px">y ' + (x.ITEMS.length - 3) + ' más</div>' : '');
+      var acc = '<button class="btn btn-xs btn-info" title="Ver el remito" onclick="vrlVer(' + x.ID_REMITO + ')"><i class="fas fa-eye"></i></button> ' +
+        (!an ? '<button class="btn btn-xs btn-s" title="Imprimir remito" onclick="vrImprimir(' + x.ID_REMITO + ')"><i class="fas fa-print"></i></button> ' : '') +
+        (!an && !x.FOTO_FIRMA ? '<button class="btn btn-xs btn-s" title="Cargar foto del remito firmado" onclick="vrFoto(' + x.ID_REMITO + ')"><i class="fas fa-camera"></i></button> ' : '') +
+        (x.FOTO_FIRMA ? '<button class="btn btn-xs btn-s" title="Ver remito firmado" onclick="asVerImg(' + Number(x.FOTO_FIRMA) + ',\'Remito ' + vEsc(x.NRO) + '\')"><i class="fas fa-image"></i></button> ' : '') +
+        (e === 'SIN' ? '<button class="btn btn-xs btn-g" title="Facturar los remitos de este cliente" onclick="VR_.cli=\'' + x.ID_CLIENTE + '\';vrFacturar()"><i class="fas fa-file-invoice"></i></button> ' : '') +
+        (!an && !x.FACTURA && x.ORIGEN !== 'PRODUCCION' ? '<button class="btn btn-xs btn-d" title="Anular (la mercadería vuelve al stock)" onclick="vrAnular(' + x.ID_REMITO + ',\'' + vEsc(x.NRO) + '\')"><i class="fas fa-ban"></i></button>' : '');
+      return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + vrFecha(x.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + vEsc(x.NRO) + '</b></td>' +
+        '<td style="font-size:12px">' + (x.ORIGEN === 'PRODUCCION' ? 'Producción' : 'Venta') + '</td><td style="font-size:12px">' + vEsc(x.CLIENTE) + '</td><td style="font-size:12px">' + items + '</td><td>' + est + '</td>' +
+        '<td style="white-space:nowrap">' + acc + '</td></tr>';
+    }).join('');
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + ' remito' + (fil.length === 1 ? '' : 's') + ' · página ' + (VRL_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (VRL_.pag <= 0 ? ' disabled' : '') + ' onclick="vrlPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (VRL_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="vrlPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('vrl-nav1').innerHTML = nav; $id('vrl-nav2').innerHTML = nav;
+}
+function vrlVer(id) {
+  var x = (VRL_.lista || []).filter(function(r) { return String(r.ID_REMITO) === String(id); })[0]; if (!x) return;
+  var e = vrlEstado(x);
+  var det = (x.CUBS || []).length ? x.CUBS.map(function(t) { return '<div class="flex jb" style="font-size:13px;gap:10px"><span>' + 'Marca grabada: <b>' + vEsc(t.MARCA || '—') + '</b> · DOT: <b>' + vEsc(t.DOT || 'NO INFORMADO') + '</b>' + vEsc([t.FABRICANTE, t.MEDIDA, t.TRABAJO].filter(function(s) { return s; }).map(function(s) { return ' · ' + s; }).join('')) + '</span><span class="tdim">' + vEsc(t.RESULTADO || '') + '</span></div>'; }).join('')
+    : x.ITEMS.map(function(i) { return '<div class="flex jb" style="font-size:13px;gap:10px"><span>' + vEsc(i.CODIGO ? i.CODIGO + ' — ' : '') + vEsc(i.NOMBRE) + (vMarcaTxt(i.DIBUJO, i.SIN_CARGO) ? ' · <b>' + vEsc(vMarcaTxt(i.DIBUJO, i.SIN_CARGO)) + '</b>' : '') + '</span><span class="mono">' + vEsc(i.CANT) + '</span></div>'; }).join('');
+  showModal('<div class="mh"><span class="mt">Remito ' + vEsc(x.NRO) + (e === 'ANU' ? ' — ANULADO' : '') + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    '<div class="fr mb3"><div><span class="tdim" style="font-size:11px">FECHA</span><div class="mono" style="font-weight:700">' + vrFecha(x.FECHA) + '</div></div><div><span class="tdim" style="font-size:11px">CLIENTE</span><div style="font-weight:700">' + vEsc(x.CLIENTE) + '</div></div>' +
+    '<div><span class="tdim" style="font-size:11px">ORIGEN</span><div>' + (x.ORIGEN === 'PRODUCCION' ? 'Producción' : 'Venta') + '</div></div><div><span class="tdim" style="font-size:11px">FACTURA</span><div>' + vEsc(x.FACTURA || (e === 'DEV' ? 'No se factura (devolución)' : (e === 'ANU' ? '—' : 'Sin facturar'))) + '</div></div></div>' +
+    '<div class="sec-div">' + ((x.CUBS || []).length ? 'CUBIERTAS' : 'QUÉ SE ENTREGÓ') + '</div>' + det +
+    (x.OBS ? '<div class="sec-div mt2">OBSERVACIONES</div><div style="font-size:13px">' + vEsc(x.OBS) + '</div>' : '') +
+    '<div class="sec-div mt2">FIRMA</div><div style="font-size:13px">' + (x.FOTO_FIRMA ? 'Tiene la foto del remito firmado.' : 'Todavía no tiene la foto del remito firmado.') + '</div>' +
+    '</div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button>' + (e !== 'ANU' ? '<button class="btn btn-p" onclick="closeModal();vrImprimir(' + x.ID_REMITO + ')"><i class="fas fa-print"></i> Imprimir</button>' : '') + '</div>', 'md-lg');
 }
 function vrFoto(id) {
   var x = (window.VR_LISTA || []).filter(function(r) { return String(r.ID_REMITO) === String(id); })[0]; if (!x) return;
