@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "vp101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "vp101220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101300';
+var EMA_BUILD = '202612101301';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6377,11 +6377,13 @@ async function renderVentas() {
   try { _VTA = await gsRun('gsVTA_Datos'); }
   catch (e) { el.innerHTML = '<div class="content"><div class="al al-r">No se pudieron cargar las ventas: ' + vEsc(e.message || e) + '</div></div>'; return; }
   if (!VB_.f.desde) { VB_.f.desde = vbHoy(30); VB_.f.hasta = vbHoy(0); }
+  // Menú: Presupuestos y Remitos abren su pantalla aunque haya un comprobante abierto (queda guardado «en carga» en Ventas)
+  var acc = VB_.accion || ''; VB_.accion = '';
+  if (acc === 'PRESUP') { VB_.bor = null; return vpPagina(); }
+  if (acc === 'REMITOS') { VB_.bor = null; return vrRemitos(); }
   if (VB_.bor && VB_.bor.ESTADO === 'BORRADOR') return vbEditor();
   vbLista();
-  // Botones del celular: Facturar remitos y Remitos de venta abren directo su ventana
-  var acc = VB_.accion || ''; VB_.accion = '';
-  if (acc === 'FACTURAR') vrFacturar(); else if (acc === 'REMITOS') vrRemitos(); else if (acc === 'PRESUP') vpPagina();
+  if (acc === 'FACTURAR') vrFacturar();
 }
 
 // ── Lista de comprobantes ──
