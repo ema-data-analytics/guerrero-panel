@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101935';
+var EMA_BUILD = '202612101940';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -14581,18 +14581,18 @@ function pcOS() {
     $id('pc-body').insertAdjacentHTML('afterbegin', '<div class="mb3"><button class="btn btn-s" onclick="PC_.osNueva=false;pcPintar()">← Volver a la lista de órdenes de servicio</button></div>');
     return;
   }
-  var d = PC_.d, F = PC_.osF = PC_.osF || { q: '', est: '', lin: '', desde: '', hasta: '', pag: 0 };
+  var d = PC_.d, F = PC_.osF = PC_.osF || { q: '', est: 'VIG', lin: '', desde: '', hasta: '', pag: 0 };
   var esp = d.cubiertas.filter(function(c) { return c.ESTADO === 'EN_ESPERA'; }).length;
   var lins = {}; d.ots.forEach(function(o) { if (o.LINEA) lins[o.LINEA] = 1; });
   var opt = function(l, v) { return l.map(function(x) { return '<option value="' + x[0] + '"' + (v === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join(''); };
   $id('pc-body').innerHTML = pcAvisoLinea() +
     '<div class="card mb3"><div class="card-hd"><span class="card-title">Órdenes de servicio</span><button class="btn btn-p btn-sm" onclick="PC_.osNueva=true;pcPintar()">＋ Nueva OS (armar carga · ' + esp + ' esperando)</button></div><div class="card-body">' +
     '<div class="pc-otf"><div class="fg" style="grid-column:span 2"><label class="fl">Buscar</label><input class="fi" placeholder="N° de OS, cliente, marca grabada, DOT o boleta" value="' + pcEsc(F.q) + '" oninput="PC_.osF.q=this.value;PC_.osF.pag=0;pcOSGrilla()"></div>' +
-    '<div class="fg"><label class="fl">Estado</label><select class="fs" onchange="PC_.osF.est=this.value;PC_.osF.pag=0;pcOSGrilla()">' + opt([['', 'Todas'], ['LINEA', 'En la línea'], ['CERRADA', 'Cerradas'], ['ANULADA', 'Anuladas']], F.est) + '</select></div>' +
+    '<div class="fg"><label class="fl">Estado</label><select class="fs" onchange="PC_.osF.est=this.value;PC_.osF.pag=0;pcOSGrilla()">' + opt([['VIG', 'Vigentes'], ['', 'Todas'], ['LINEA', 'En la línea'], ['CERRADA', 'Cerradas'], ['ANULADA', 'Anuladas']], F.est) + '</select></div>' +
     '<div class="fg"><label class="fl">Línea</label><select class="fs" onchange="PC_.osF.lin=this.value;PC_.osF.pag=0;pcOSGrilla()">' + opt([['', 'Todas']].concat(Object.keys(lins).sort().map(function(l) { return [l, l]; })), F.lin) + '</select></div>' +
     '<div class="fg"><label class="fl">Desde</label><input class="fi" type="date" value="' + F.desde + '" onchange="PC_.osF.desde=this.value;PC_.osF.pag=0;pcOSGrilla()"></div>' +
     '<div class="fg"><label class="fl">Hasta</label><input class="fi" type="date" value="' + F.hasta + '" onchange="PC_.osF.hasta=this.value;PC_.osF.pag=0;pcOSGrilla()"></div>' +
-    '<div class="fg" style="align-self:end"><button class="btn btn-s" onclick="PC_.osF={q:\'\',est:\'\',lin:\'\',desde:\'\',hasta:\'\',pag:0};pcPintar()">Limpiar filtros</button></div></div>' +
+    '<div class="fg" style="align-self:end"><button class="btn btn-s" onclick="PC_.osF={q:\'\',est:\'VIG\',lin:\'\',desde:\'\',hasta:\'\',pag:0};pcPintar()">Limpiar filtros</button></div></div>' +
     '<div id="pc-os-g" class="mt2"></div></div></div><div id="pc-ot"></div>';
   pcOSGrilla();
 }
@@ -14602,8 +14602,9 @@ function pcOSGrilla() {
   var dd = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, dh = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
   var l = d.ots.filter(function(o) {
     var e = o.ESTADO;
+    if (F.est === 'VIG' && e === 'ANULADA') return false;
     if (F.est === 'LINEA' && e !== 'ARMADA' && e !== 'EN_PROCESO') return false;
-    if (F.est && F.est !== 'LINEA' && e !== F.est) return false;
+    if (F.est && F.est !== 'LINEA' && F.est !== 'VIG' && e !== F.est) return false;
     if (F.lin && o.LINEA !== F.lin) return false;
     var f = +new Date(o.FECHA); if (dd && f < dd) return false; if (dh && f > dh) return false;
     if (q.length) { var t = [o.NRO_OT, o.CLIENTES, o.BUSCA, o.RESPONSABLE, o.OBSERVACIONES].join(' ').toUpperCase(); if (!q.every(function(w) { return t.indexOf(w) !== -1; })) return false; }
