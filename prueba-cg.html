@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cmb101220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cc101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4043,7 +4043,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612100940';
+var EMA_BUILD = '202612101100';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -8895,7 +8895,7 @@ function cobrRefreshHist() {
     return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:11px">' + vEsc(c.NRO_COBRO) + '</td><td style="font-size:12px">' + vEsc(cl ? cl.NOMBRE : c.ID_CLIENTE) + '</td>' +
       '<td style="font-size:11px">' + c.DET.map(function(d) { return vEsc(d.NRO_COMP); }).join(', ') + '</td><td style="font-size:11px">' + c.FORMAS.map(function(f) { return COB_FORMA_TXT[f.FORMA] || f.FORMA; }).join(' + ') + '</td>' +
       '<td class="mono tr tgreen" style="font-weight:700">' + fmt(c.TOTAL) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADO' : 'OK') + '</span></td>' +
-      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" title="Imprimir recibo" onclick="ccReciboImp(\'' + c.ID_COBRO + '\')"><i class="fas fa-print"></i></button>' + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" title="Imprimir recibo" onclick="ccReciboImp(\'' + c.ID_COBRO + '\')"><i class="fas fa-print"></i></button>' + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrReimpPedir(\'' + c.ID_COBRO + '\')" title="Corregir a qué facturas se aplica"><i class="fas fa-random"></i></button>') + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
   }).join('');
 }
 // Saldo a favor del cliente: lo cobrado que todavía no está imputado a facturas (04/12/2026)
@@ -9094,7 +9094,7 @@ function ccMovHtml(key) {
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="flt-hasta-' + key + '" type="date" class="fi" style="width:150px" value="' + S.hasta + '" onchange="ccSet(\'' + key + '\',\'hasta\',this.value)"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">N° de comprobante</div><input id="cc-comp-' + key + '" class="fi" style="width:170px" placeholder="Ej.: 00003-00000045" value="' + ccEsc(S.comp) + '" oninput="ccSet(\'' + key + '\',\'comp\',this.value)"></div>' +
     '<div><button class="btn btn-s" onclick="ccLimpiar(\'' + key + '\')"><i class="fas fa-eraser"></i> Limpiar</button></div>' +
-    '<div style="margin-left:auto;display:flex;gap:6px">' + (key === 'ctc' ? '<button class="btn btn-g" onclick="ctcLoQueDebe()" title="Una hoja con solo las facturas que debe el cliente elegido, su saldo y la antigüedad (para mandar o imprimir)"><i class="fas fa-file-invoice-dollar"></i> Lo que debe (PDF)</button>' : '') + '<button class="btn btn-p" onclick="ccImprimir(\'' + key + '\')" title="Imprime o guarda en PDF TODOS los movimientos del filtro (no solo la página que se ve)"><i class="fas fa-print"></i> ' + (key === 'ctc' ? 'Detalle completo (PDF)' : 'Imprimir / PDF') + '</button>' +
+    '<div style="margin-left:auto;display:flex;gap:6px">' + (key === 'ctc' ? '<button class="btn btn-g" onclick="ctcLoQueDebe()" title="Una hoja con solo las facturas que debe el cliente elegido, su saldo y la antigüedad (para mandar o imprimir)"><i class="fas fa-file-invoice-dollar"></i> Lo que debe (PDF)</button>' : '<button class="btn btn-g" onclick="ctpLoQueDebe()" title="Una hoja con solo las facturas que le debemos al proveedor elegido, el saldo y la antigüedad"><i class="fas fa-file-invoice-dollar"></i> Lo que le debemos (PDF)</button>') + '<button class="btn btn-p" onclick="ccImprimir(\'' + key + '\')" title="Imprime o guarda en PDF TODOS los movimientos del filtro (no solo la página que se ve)"><i class="fas fa-print"></i> ' + (key === 'ctc' ? 'Detalle completo (PDF)' : 'Imprimir / PDF') + '</button>' +
     '<button class="btn btn-s" onclick="ccExcel(\'' + key + '\')" title="Descarga a Excel todos los movimientos del filtro"><i class="fas fa-file-excel"></i> Excel</button></div>' +
     '</div><div id="cc-fic-' + key + '"></div>' +
     '<div class="fbar" id="cc-nav1-' + key + '" style="padding:6px 12px"></div>' +
@@ -9183,7 +9183,7 @@ function ccResHtml(key) {
     '<div style="flex:1;min-width:240px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar ' + C.quien + '</div><input id="cc-rq-' + key + '" class="fi" style="width:100%" autocomplete="off" placeholder="Nombre o CUIT" value="' + ccEsc(S.rq) + '" oninput="CC_[\'' + key + '\'].rq=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')"></div>' +
     '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mostrar</div><select class="fs" id="cc-rfil-' + key + '" onchange="CC_[\'' + key + '\'].rfil=this.value;CC_[\'' + key + '\'].rpag=0;ccResTabla(\'' + key + '\')">' +
       '<option value="SALDO"' + (S.rfil === 'SALDO' ? ' selected' : '') + '>Con saldo</option><option value="TODOS"' + (S.rfil === 'TODOS' ? ' selected' : '') + '>Todos con movimientos</option></select></div>' +
-    '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-p" onclick="ccResDetalle(\'' + key + '\')" title="La cuenta completa de cada ' + C.quien + ' de la lista: todos sus movimientos por fecha con saldo acumulado"><i class="fas fa-print"></i> Imprimir con detalle</button>' +
+    '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-g" onclick="ccLoQueDeben(\'' + key + '\')" title="Solo las facturas pendientes de cada ' + C.quien + ' de la lista, con un resumen arriba"><i class="fas fa-file-invoice-dollar"></i> ' + (key === 'ctc' ? 'Lo que nos deben' : 'Lo que les debemos') + ' (detalle)</button><button class="btn btn-p" onclick="ccResDetalle(\'' + key + '\')" title="La cuenta completa de cada ' + C.quien + ' de la lista: todos sus movimientos por fecha con saldo acumulado"><i class="fas fa-print"></i> Imprimir con detalle</button>' +
     '<button class="btn btn-s" onclick="ccResImprimir(\'' + key + '\')" title="Una línea por ' + C.quien + ' con su saldo"><i class="fas fa-print"></i> Imprimir solo saldos</button>' +
     '<button class="btn btn-s" onclick="ccResExcel(\'' + key + '\')"><i class="fas fa-file-excel"></i> Excel</button></div></div>' +
     '<div class="fbar" id="cc-rnav1-' + key + '" style="padding:6px 12px"></div>' +
@@ -9199,7 +9199,7 @@ function ccResTabla(key) {
       return '<tr><td style="font-weight:600">' + ccEsc(C.nom(e)) + '</td><td class="mono" style="font-size:12px">' + ccEsc(C.cuit(e) || '—') + '</td><td class="tr">' + S.nMov[id] + '</td>' +
         '<td class="mono tr ' + (s > 0 ? 'tred' : 'tgreen') + '" style="font-weight:700;white-space:nowrap">' + fmt(Math.abs(s)) + '</td>' +
         '<td>' + (s > 0.005 ? '<span class="badge b-red" style="font-size:9px">' + C.txtSaldoPos + '</span>' : (s < -0.005 ? '<span class="badge b-green" style="font-size:9px">' + C.txtSaldoNeg + '</span>' : '<span class="badge b-gray" style="font-size:9px">AL DÍA</span>')) + '</td>' +
-        '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="ccVerMov(\'' + key + '\',\'' + id + '\')"><i class="fas fa-list"></i> Ver movimientos</button> ' + (key === 'ctc' ? '<button class="btn btn-xs btn-g" onclick="ctcLoQueDebe(\'' + id + '\')" title="Una hoja con solo las facturas que debe"><i class="fas fa-file-invoice-dollar"></i> Lo que debe</button> ' : '') + '<button class="btn btn-xs btn-s" onclick="ccResEstado(\'' + key + '\',\'' + id + '\')" title="Todos los movimientos con saldo acumulado"><i class="fas fa-print"></i> ' + (key === 'ctc' ? 'Detalle completo' : 'Estado de cuenta') + '</button></td></tr>'; }).join('')
+        '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="ccVerMov(\'' + key + '\',\'' + id + '\')"><i class="fas fa-list"></i> Ver movimientos</button> ' + (key === 'ctc' ? '<button class="btn btn-xs btn-g" onclick="ctcLoQueDebe(\'' + id + '\')" title="Una hoja con solo las facturas que debe"><i class="fas fa-file-invoice-dollar"></i> Lo que debe</button> ' : '<button class="btn btn-xs btn-g" onclick="ctpLoQueDebe(\'' + id + '\')" title="Una hoja con solo las facturas que le debemos"><i class="fas fa-file-invoice-dollar"></i> Lo que le debemos</button> ') + '<button class="btn btn-xs btn-s" onclick="ccResEstado(\'' + key + '\',\'' + id + '\')" title="Todos los movimientos con saldo acumulado"><i class="fas fa-print"></i> ' + (key === 'ctc' ? 'Detalle completo' : 'Estado de cuenta') + '</button></td></tr>'; }).join('')
     : '<tr><td colspan="6" class="tc tdim" style="padding:16px">No hay ' + C.quienes + ' que coincidan.</td></tr>';
   var n = ccNav(key, r.length, S.rpag, 'res'); $id('cc-rnav1-' + key).innerHTML = n; $id('cc-rnav2-' + key).innerHTML = n;
 }
@@ -9391,6 +9391,127 @@ async function ctcLoQueDebe(idCli) {
     (fav > 0.005 ? '<div style="margin-top:8px;font-size:12px">Pagos a cuenta sin aplicar a facturas: <b>' + fmt(fav) + '</b></div>' : '') +
     '<div style="margin-top:10px;font-size:15px;font-weight:800">' + (neto > 0.005 ? 'Saldo a pagar: ' + fmt(neto) : (neto < -0.005 ? 'Saldo a favor del cliente: ' + fmt(-neto) : 'No debe nada')) + '</div>';
   pcImprimir('Lo que debe ' + nom, h, false, 0, true);
+}
+
+// ── 10/12/2026: LO QUE DEBEN (solo facturas con saldo) para proveedores, y para TODOS los de la lista (clientes o proveedores) ──
+// Pendientes de cada uno, con saldo de la factura, saldo acumulado y días; los pagos a cuenta sin aplicar se descuentan al final.
+async function ccPendientes_(key) {
+  if (key === 'ctc') {
+    var r = await gsRun('gsVTA_Datos'); if (!r || !r.VENTAS) throw new Error((r && r.error) || 'No se pudieron leer las facturas');
+    var fav = {}; (r.COBROS || []).forEach(function(c) { if (c.ESTADO === 'ANULADO') return; var l = c.TOTAL - (c.DET || []).reduce(function(x, d) { return x + (+d.IMPORTE || 0); }, 0); fav[String(c.ID_CLIENTE)] = Math.round(((fav[String(c.ID_CLIENTE)] || 0) + l) * 100) / 100; });
+    return { pend: r.VENTAS.filter(cobPend).map(function(v) { return { ID: String(v.CLIENTE), TIPO: VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP, NRO: v.NRO_COMP, FECHA: v.FECHA, TOTAL: v.TOTAL, SALDO: v.SALDO }; }), fav: fav };
+  }
+  var o = await gsRun('gsOP_Datos'); if (!o || !o.PENDIENTES) throw new Error((o && o.error) || 'No se pudieron leer las facturas de compra');
+  return { pend: o.PENDIENTES.map(function(c) { return { ID: String(c.ID_PROVEEDOR), TIPO: 'Factura', NRO: c.NRO_FACTURA, FECHA: c.FECHA, TOTAL: c.TOTAL, SALDO: c.SALDO }; }), fav: o.FAVOR || {} };
+}
+function ccSeccionDebe_(key, id, p, fav, hoy) {
+  var C = CC_CFG[key], S = CC_[key], e = S.em[String(id)] || {}, nom = C.nom(e) || (C.Quien + ' ' + id);
+  var lst = p.filter(function(x) { return x.ID === String(id); }).sort(function(a, b) { return a.FECHA - b.FECHA; });
+  var acum = 0, pond = 0, filas = '';
+  lst.forEach(function(v) { acum = Math.round((acum + v.SALDO) * 100) / 100; var dias = Math.max(0, Math.floor((hoy - v.FECHA) / 86400000)); pond += dias * v.SALDO;
+    filas += '<tr><td>' + ccEsc(v.TIPO) + '</td><td>' + ccEsc(v.NRO) + '</td><td>' + fmtD(v.FECHA) + '</td><td class="n">' + fmt(v.TOTAL) + '</td><td class="n">' + fmt(Math.round((v.TOTAL - v.SALDO) * 100) / 100) + '</td><td class="n"><b>' + fmt(v.SALDO) + '</b></td><td class="n">' + fmt(acum) + '</td><td class="n">' + dias + '</td></tr>'; });
+  var f = fav[String(id)] || 0, neto = Math.round((acum - f) * 100) / 100, prom = acum > 0 ? Math.round(pond / acum) : 0;
+  return { nom: nom, total: acum, fav: f, neto: neto, n: lst.length, html:
+    '<div class="dat"><div><b>' + C.Quien + '</b>' + ccEsc(nom) + '</div><div><b>CUIT</b>' + ccEsc(C.cuit(e) || '—') + '</div><div><b>Facturas pendientes</b>' + lst.length + '</div><div><b>Antigüedad promedio</b>' + prom + ' días</div></div>' +
+    '<table><thead><tr><th>Comprobante</th><th>Número</th><th>Fecha</th><th class="n">Importe</th><th class="n">Pagado</th><th class="n">Saldo factura</th><th class="n">Saldo cuenta</th><th class="n">Días</th></tr></thead><tbody>' +
+    (filas || '<tr><td colspan="8">No tiene facturas pendientes.</td></tr>') +
+    '<tr class="tot"><td colspan="5"><b>Total facturas pendientes</b></td><td class="n"><b>' + fmt(acum) + '</b></td><td colspan="2"></td></tr></tbody></table>' +
+    (f > 0.005 ? '<div style="margin-top:6px;font-size:12px">Pagos a cuenta sin aplicar a facturas: <b>' + fmt(f) + '</b></div>' : '') +
+    '<div style="margin-top:6px;font-size:14px;font-weight:800">' + (neto > 0.005 ? (key === 'ctc' ? 'Saldo a cobrar: ' : 'Saldo a pagar: ') + fmt(neto) : (neto < -0.005 ? 'Saldo a favor: ' + fmt(-neto) : 'No debe nada')) + '</div>' };
+}
+async function ctpLoQueDebe(idProv) {
+  var S = CC_.ctp; if (!S) return;
+  idProv = idProv || S.ent; if (!idProv) { toast('Elegí el proveedor arriba y después tocá «Lo que le debemos»', 'r2'); return; }
+  var d; try { d = await ccPendientes_('ctp'); } catch (e) { toast(e.message, 'r2'); return; }
+  var hoy = Date.now(), s = ccSeccionDebe_('ctp', idProv, d.pend, d.fav, hoy);
+  pcImprimir('Lo que le debemos a ' + s.nom, pcEncImp('ESTADO DE CUENTA', s.nom, 'Lo que le debemos al ' + fmtD(hoy)) + s.html, false, 0, true);
+}
+async function ccLoQueDeben(key) {
+  var C = CC_CFG[key], S = CC_[key]; if (!S) return;
+  var d; try { d = await ccPendientes_(key); } catch (e) { toast(e.message, 'r2'); return; }
+  var hoy = Date.now(), con = {}; d.pend.forEach(function(x) { con[x.ID] = 1; });
+  var ids = ccFiltrarRes(key).map(function(e) { return String(e[C.idEnt]); }).filter(function(id) { return con[id]; });
+  if (!ids.length) { toast('Nadie de la lista tiene facturas pendientes', 'r2'); return; }
+  var secs = ids.map(function(id) { return ccSeccionDebe_(key, id, d.pend, d.fav, hoy); }).sort(function(a, b) { return b.neto - a.neto; });
+  var tot = secs.reduce(function(t, s) { return t + s.total; }, 0), totFav = secs.reduce(function(t, s) { return t + s.fav; }, 0), totNeto = Math.round((tot - totFav) * 100) / 100;
+  var res = '<table><thead><tr><th>' + C.Quien + '</th><th class="n">Facturas</th><th class="n">Pendiente</th><th class="n">A cuenta</th><th class="n">Saldo</th></tr></thead><tbody>' +
+    secs.map(function(s) { return '<tr><td>' + ccEsc(s.nom) + '</td><td class="n">' + s.n + '</td><td class="n">' + fmt(s.total) + '</td><td class="n">' + (s.fav > 0.005 ? fmt(s.fav) : '') + '</td><td class="n"><b>' + fmt(s.neto) + '</b></td></tr>'; }).join('') +
+    '<tr class="tot"><td><b>Total</b></td><td class="n"><b>' + secs.reduce(function(t, s) { return t + s.n; }, 0) + '</b></td><td class="n"><b>' + fmt(Math.round(tot * 100) / 100) + '</b></td><td class="n"><b>' + fmt(Math.round(totFav * 100) / 100) + '</b></td><td class="n"><b>' + fmt(totNeto) + '</b></td></tr></tbody></table>';
+  var h = pcEncImp(key === 'ctc' ? 'LO QUE NOS DEBEN' : 'LO QUE LES DEBEMOS', C.titulo, 'Al ' + fmtD(hoy) + ' · ' + ids.length + ' ' + (ids.length === 1 ? C.quien : C.quienes)) +
+    '<div style="font-size:13px;font-weight:800;margin:6px 0">Resumen</div>' + res +
+    secs.map(function(s) { return '<div style="page-break-inside:avoid;margin-top:18px;border-top:2px solid #333;padding-top:8px"><div style="font-size:14px;font-weight:800">' + ccEsc(s.nom) + '</div>' + s.html + '</div>'; }).join('');
+  pcImprimir((key === 'ctc' ? 'Lo que nos deben' : 'Lo que les debemos') + ' al ' + fmtD(hoy), h, false, 0, true);
+}
+
+// ── 10/12/2026: CORREGIR LA IMPUTACIÓN de un recibo o de una orden de pago ──
+// Cambia a qué facturas se aplica lo pagado. No mueve caja, cheques ni cuenta corriente; lo que no se imputa queda a cuenta.
+var RIM_ = null;
+function rimModal_(titulo, sub, filas, total, fav) {
+  var h = '<div class="mh"><span class="mt">' + vEsc(titulo) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    '<div class="al al-w mb3" style="font-size:12px">' + vEsc(sub) + ' No se mueve la caja, ni los cheques, ni el saldo de la cuenta corriente: solo cambia qué facturas quedan pagadas. Lo que no imputes queda <b>a cuenta</b>.</div>' +
+    '<div class="tw"><table><thead><tr><th>Factura</th><th>Fecha</th><th class="tr">Total</th><th class="tr">Debe hoy</th><th class="tr">Imputado ahora</th><th class="tr">Imputar</th></tr></thead><tbody>' +
+    (filas.length ? filas.map(function(f, i) {
+      return '<tr><td class="mono" style="font-size:12px">' + vEsc(f.NRO) + '</td><td class="mono" style="font-size:12px">' + (f.FECHA ? fmtD(f.FECHA) : '—') + '</td><td class="mono tr">' + (f.TOTAL ? fmt(f.TOTAL) : '—') + '</td>' +
+        '<td class="mono tr">' + fmt(f.SALDO) + '</td><td class="mono tr">' + (f.ANTES > 0 ? fmt(f.ANTES) : '') + '</td>' +
+        '<td class="tr" style="white-space:nowrap"><input id="rim-i-' + i + '" class="fi" type="number" step="0.01" min="0" style="width:130px;text-align:right" value="' + (f.ANTES > 0 ? f.ANTES : '') + '" oninput="rimTotales()"> ' +
+        '<button class="btn btn-xs btn-s" title="Imputar todo lo que admite" onclick="$id(\'rim-i-' + i + '\').value=' + f.TOPE + ';rimTotales()">máx.</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" class="tc tdim" style="padding:12px">No tiene facturas pendientes ni imputadas.</td></tr>') +
+    '</tbody></table></div>' +
+    '<div class="mt2" style="font-size:13px"><div class="flex jb"><span>Total ' + vEsc(RIM_.queEs) + '</span><b class="mono">' + fmt(total) + '</b></div>' +
+    (fav > 0.005 ? '<div class="flex jb tdim"><span>Pagado con saldo a favor (tiene que quedar imputado)</span><b class="mono">' + fmt(fav) + '</b></div>' : '') +
+    '<div class="flex jb"><span>Imputado a facturas</span><b class="mono" id="rim-tot">0</b></div><div class="flex jb"><span>Queda a cuenta</span><b class="mono" id="rim-acta">0</b></div><div id="rim-err" class="tred" style="font-weight:700;margin-top:4px"></div></div>' +
+    '<div class="fg mt2"><label class="fl">Motivo de la corrección *</label><input id="rim-mot" class="fi" placeholder="Ej.: el cliente aclaró que pagaba la factura 0003-00000152"></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="rim-ok" onclick="rimGrabar()"><i class="fas fa-check"></i> Grabar imputación</button></div>';
+  showModal(h); rimTotales();
+}
+function rimTotales() {
+  if (!RIM_) return 0;
+  var t = 0, err = '';
+  RIM_.filas.forEach(function(f, i) { var v = parseFloat(($id('rim-i-' + i) || {}).value || 0) || 0; if (v < 0) err = 'No puede haber importes negativos'; if (v > f.TOPE + 0.005) err = vEsc(f.NRO) + ' admite hasta ' + fmt(f.TOPE); t += v; });
+  t = Math.round(t * 100) / 100;
+  if (!err && t > RIM_.total + 0.005) err = 'Imputás ' + fmt(t) + ' y ' + RIM_.queEs + ' es de ' + fmt(RIM_.total);
+  if (!err && RIM_.fav > 0.005 && t < RIM_.fav - 0.005) err = 'Lo pagado con saldo a favor (' + fmt(RIM_.fav) + ') tiene que quedar imputado a facturas';
+  if ($id('rim-tot')) $id('rim-tot').textContent = fmt(t);
+  if ($id('rim-acta')) $id('rim-acta').textContent = fmt(Math.max(0, Math.round((RIM_.total - t) * 100) / 100));
+  if ($id('rim-err')) $id('rim-err').innerHTML = err;
+  if ($id('rim-ok')) $id('rim-ok').disabled = !!err;
+  return err ? -1 : t;
+}
+async function rimGrabar() {
+  if (!RIM_ || rimTotales() < 0) return;
+  var mot = ($v('rim-mot') || '').trim(); if (mot.length < 5) { toast('Escribí el motivo de la corrección', 'r2'); return; }
+  var ap = RIM_.filas.map(function(f, i) { return { ID: f.ID, IMPORTE: Math.round((parseFloat(($id('rim-i-' + i) || {}).value || 0) || 0) * 100) / 100 }; }).filter(function(a) { return a.IMPORTE > 0; });
+  var b = $id('rim-ok'); if (b) { b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Grabando…'; }
+  try {
+    var r = RIM_.tipo === 'COB'
+      ? await gsRun('gsCOB_Reimputar', { ID_COBRO: RIM_.id, MOTIVO: mot, APLICA: ap.map(function(a) { return { ID_VENTA: a.ID, IMPORTE: a.IMPORTE }; }) })
+      : await gsRun('gsOP_Reimputar', { ID_OP: RIM_.id, MOTIVO: mot, APLICA: ap.map(function(a) { return { ID_COMPRA_ENC: a.ID, IMPORTE: a.IMPORTE }; }) });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo grabar', 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Grabar imputación'; } return; }
+    toast('Imputación de ' + (r.NRO_COBRO || r.NRO_OP) + ' corregida ✓ · a facturas ' + fmt(r.IMPUTADO) + (r.A_CUENTA > 0 ? ' · a cuenta ' + fmt(r.A_CUENTA) : ''), 'g');
+    if (typeof _mcDel === 'function') ['ventas_enc', 'cobros_enc', 'cobros_det', 'compras_enc', 'ordenes_pago_enc', 'ordenes_pago_det'].forEach(function(s) { _mcDel(s); });
+    var t = RIM_.tipo; RIM_ = null; closeModal();
+    if (t === 'COB') renderCobranzas(); else renderOrdenesPago();
+  } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-check"></i> Grabar imputación'; } }
+}
+function cobrReimpPedir(id) {
+  var c = cobrBuscar(id); if (!c) return;
+  var antes = {}; (c.DET || []).forEach(function(d) { antes[String(d.ID_VENTA)] = Math.round(((antes[String(d.ID_VENTA)] || 0) + (+d.IMPORTE || 0)) * 100) / 100; });
+  var vs = (_COB.VENTAS || []).filter(function(v) { return String(v.CLIENTE) === String(c.ID_CLIENTE) && (cobPend(v) || antes[String(v.ID_VENTA)]); }).sort(function(a, b) { return a.FECHA - b.FECHA; });
+  var filas = vs.map(function(v) { var a = antes[String(v.ID_VENTA)] || 0; return { ID: v.ID_VENTA, NRO: v.NRO_COMP, FECHA: v.FECHA, TOTAL: v.TOTAL, SALDO: v.SALDO, ANTES: a, TOPE: Math.round((v.SALDO + a) * 100) / 100 }; });
+  var cl = cobCli(c.ID_CLIENTE);
+  RIM_ = { tipo: 'COB', id: c.ID_COBRO, total: c.TOTAL, fav: 0, filas: filas, queEs: 'el recibo' };
+  rimModal_('Corregir imputación · ' + c.NRO_COBRO, 'Recibo de ' + (cl ? cl.NOMBRE : c.ID_CLIENTE) + ' del ' + fmtD(c.FECHA) + '.', filas, c.TOTAL, 0);
+}
+function opReimpPedir(id) {
+  var o = (_OP.OPS || []).filter(function(x) { return String(x.ID_OP) === String(id); })[0]; if (!o) return;
+  var antes = {}, nros = {}; (o.DET || []).forEach(function(d) { antes[String(d.ID_COMPRA_ENC)] = Math.round(((antes[String(d.ID_COMPRA_ENC)] || 0) + (+d.IMPORTE || 0)) * 100) / 100; nros[String(d.ID_COMPRA_ENC)] = d.NRO_COMP; });
+  var pend = (_OP.PENDIENTES || []).filter(function(c) { return String(c.ID_PROVEEDOR) === String(o.ID_PROVEEDOR); }), vistos = {};
+  var filas = pend.map(function(c) { vistos[String(c.ID_COMPRA_ENC)] = 1; var a = antes[String(c.ID_COMPRA_ENC)] || 0; return { ID: c.ID_COMPRA_ENC, NRO: c.NRO_FACTURA, FECHA: c.FECHA, TOTAL: c.TOTAL, SALDO: c.SALDO, ANTES: a, TOPE: Math.round((c.SALDO + a) * 100) / 100 }; });
+  Object.keys(antes).forEach(function(k) { if (!vistos[k] && antes[k] > 0) filas.push({ ID: k, NRO: nros[k], FECHA: 0, TOTAL: 0, SALDO: 0, ANTES: antes[k], TOPE: antes[k] }); });
+  filas.sort(function(a, b) { return (a.FECHA || 0) - (b.FECHA || 0); });
+  var fav = (o.FORMAS || []).filter(function(f) { return f.FORMA === 'SALDO_A_FAVOR'; }).reduce(function(t, f) { return t + (+f.IMPORTE || 0); }, 0);
+  RIM_ = { tipo: 'OP', id: o.ID_OP, total: o.TOTAL_OP, fav: Math.round(fav * 100) / 100, filas: filas, queEs: 'la orden de pago' };
+  rimModal_('Corregir imputación · ' + o.NRO_OP, 'Orden de pago a ' + opProvNom(o.ID_PROVEEDOR) + ' del ' + fmtD(o.FECHA) + '.', filas, o.TOTAL_OP, RIM_.fav);
 }
 async function renderCtaCteClientes() { await ccCargar('ctc'); }
 async function renderCtaCteProveedores() { await ccCargar('ctp'); }
@@ -9645,7 +9766,7 @@ function opRefreshHist() {
       '<td class="mono tr" style="font-weight:700">' + fmt(o.TOTAL_OP) + '</td>' +
       '<td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADA' : 'PAGADA') + '</span></td>' +
       '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="opVerDetalle(\'' + o.ID_OP + '\')" title="Ver"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" onclick="opImprimir(\'' + o.ID_OP + '\')" title="Imprimir o PDF"><i class="fas fa-print"></i></button>' +
-      (an ? '' : ' <button class="btn btn-xs btn-s" onclick="opAnularPedir(\'' + o.ID_OP + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+      (an ? '' : ' <button class="btn btn-xs btn-s" onclick="opReimpPedir(\'' + o.ID_OP + '\')" title="Corregir a qué facturas se aplica"><i class="fas fa-random"></i></button>') + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="opAnularPedir(\'' + o.ID_OP + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
   }).join('');
 }
 
