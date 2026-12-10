@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101400';
+var EMA_BUILD = '202612101500';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6909,6 +6909,12 @@ function vpNuevo(base) {
     '<div class="fr" style="gap:8px;flex-wrap:wrap"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Cliente *</label><select class="fs" id="vp-cli">' + vrCliOpts(VP_.ed.ID_CLIENTE) + '</select></div>' +
     '<div class="fg" style="width:150px"><label class="fl">Fecha *</label><input class="fi" id="vp-fecha" type="date" value="' + vbHoy(0) + '"></div>' +
     '<div class="fg" style="width:130px"><label class="fl">Válido por (días) *</label><input class="fi" id="vp-val" type="number" min="1" max="365" step="1" value="' + VP_.ed.VALIDEZ + '"></div></div>' +
+    '<div class="sec-div">SERVICIO DE PRODUCCIÓN (RECAPADO, RETACADO, VULCANIZADO, REFUERZOS…)</div>' +
+    '<div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap"><div class="fg" style="width:140px"><label class="fl">Línea</label><select class="fs" id="vp-ps-lin" onchange="vpSrvMedidas()"><option value="AGRICOLA">Agrícola</option><option value="CAMIONES">Camiones</option></select></div>' +
+    '<div class="fg" style="width:160px"><label class="fl">Medida</label><input class="fi" id="vp-ps-med" list="vp-ps-meds" placeholder="Ej.: 18.4-38" oninput="vpSrvTrabajos()"></div><datalist id="vp-ps-meds"></datalist>' +
+    '<div class="fg" style="flex:2;min-width:200px"><label class="fl">Trabajo</label><select class="fs" id="vp-ps-trab" onchange="vpSrvInfo()"><option value="">Escribí la medida</option></select></div>' +
+    '<div class="fg" style="width:80px"><label class="fl">Cantidad</label><input class="fi" id="vp-ps-cant" type="number" min="1" step="1" value="1"></div>' +
+    '<button class="btn btn-s" id="vp-ps-add" onclick="vpSrvAgregar()" disabled><i class="fas fa-plus"></i> Agregar</button></div><div id="vp-ps-info" style="font-size:13px;margin:4px 0 8px"></div>' +
     '<div class="sec-div">AGREGAR UN PRODUCTO</div>' +
     '<div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Código o nombre del producto</label><input class="fi" id="vp-art" list="vp-arts" placeholder="Ej.: 295/80R22.5 o el código" onchange="vpArtElegido()"></div>' +
     '<div class="fg" style="width:80px"><label class="fl">Cantidad</label><input class="fi" id="vp-cant" type="number" min="1" step="1" value="1"></div>' +
@@ -6925,8 +6931,54 @@ function vpNuevo(base) {
     '<div id="vp-lin" style="margin-top:10px"></div>' +
     '<div class="fg mt2"><label class="fl">Observaciones (salen en el presupuesto)</label><input class="fi" id="vp-obs" value="' + vEsc(VP_.ed.OBS || '') + '" placeholder="Ej.: forma de pago, plazo de entrega"></div></div>' +
     '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="vp-ok" onclick="vpGrabar()"><i class="fas fa-check"></i> Grabar presupuesto</button></div>', 'md-lg');
-  vpPintarLin();
+  vpPintarLin(); vpSrvCargar();
 }
+// ── 10/12/2026: servicio de producción en el presupuesto: se elige línea, medida y trabajo y el sistema da el precio ──
+// 1) si el servicio está en la lista de venta vigente: ese precio; 2) si no está pero hay receta: el precio por receta (avisa);
+// 3) si no hay receta para esa medida y trabajo: lo dice y no deja inventar el precio.
+async function vpSrvCargar() {
+  var box = $id('vp-ps-info'); if (!box) return;
+  if (VP_.fp) { vpSrvMedidas(); return; }
+  box.innerHTML = '<span class="tdim">Leyendo los servicios y recetas…</span>';
+  try { var r = await gsRun('gsFP_Precios', false); if (!r || !r.ok) throw new Error((r && r.error) || 'No se pudieron leer los precios de servicios'); VP_.fp = r.FILAS || []; vpSrvMedidas(); }
+  catch (e) { box.innerHTML = '<span class="tred">' + vEsc(e.message || e) + '</span>'; }
+}
+function vpSrvNorm(m) { return String(m || '').toUpperCase().replace(/,/g, '.').replace(/\s+/g, ''); }
+function vpSrvMedidas() {
+  var lin = $v('vp-ps-lin'), dl = $id('vp-ps-meds'); if (!dl || !VP_.fp) return;
+  var vis = {}; VP_.fp.forEach(function(f) { if (f.CLASE === 'SERVICIO' && f.LINEA === lin) vis[f.MEDIDA] = 1; });
+  dl.innerHTML = Object.keys(vis).sort().map(function(m) { return '<option value="' + vEsc(m) + '"></option>'; }).join('');
+  vpSrvTrabajos();
+}
+function vpSrvTrabajos() {
+  var sel = $id('vp-ps-trab'); if (!sel || !VP_.fp) return;
+  var lin = $v('vp-ps-lin'), med = vpSrvNorm($v('vp-ps-med'));
+  var fs = VP_.fp.filter(function(f) { return f.CLASE === 'SERVICIO' && f.LINEA === lin && vpSrvNorm(f.MEDIDA) === med; });
+  sel.innerHTML = fs.length ? fs.map(function(f, i) { return '<option value="' + vEsc(f.KEY) + '">' + vEsc(f.TRABAJO) + '</option>'; }).join('') : '<option value="">' + (med ? 'No hay recetas de esa medida' : 'Escribí la medida') + '</option>';
+  vpSrvInfo();
+}
+function vpSrvFila() { var k = $v('vp-ps-trab'); return (VP_.fp || []).filter(function(f) { return f.KEY === k; })[0] || null; }
+function vpSrvInfo() {
+  var box = $id('vp-ps-info'), b = $id('vp-ps-add'); if (!box) return;
+  var f = vpSrvFila(), med = ($v('vp-ps-med') || '').trim();
+  if (!f) { box.innerHTML = med ? '<span class="tred">No hay ninguna receta para la medida ' + vEsc(med) + ' en esa línea: hay que cargarla en Producción › Recetas para poder presupuestarla.</span>' : ''; if (b) b.disabled = true; return; }
+  var a = f.ID_ARTICULO ? (_VTA.ARTICULOS || []).filter(function(x) { return String(x.ID) === String(f.ID_ARTICULO); })[0] : null;
+  var enLista = a && Number(a.PRECIO) > 0;
+  box.innerHTML = enLista
+    ? '<b style="color:var(--success)">Precio de lista: ' + fmt(a.PRECIO) + ' con IVA</b> <span class="tdim">(' + vEsc(a.NOMBRE) + ' · por receta hoy daría ' + fmt(f.CON_IVA) + ')</span>'
+    : (f.CON_IVA > 0 ? '<b style="color:#b45309">No está en la lista de venta: precio por receta ' + fmt(f.CON_IVA) + ' con IVA</b> <span class="tdim">(se agrega como servicio con ese precio)</span>' : '<span class="tred">La receta no tiene cantidades cargadas: no se puede calcular el precio</span>');
+  if (b) b.disabled = !(enLista || f.CON_IVA > 0);
+}
+function vpSrvAgregar() {
+  var f = vpSrvFila(); if (!f) { toast('Elegí la medida y el trabajo', 'r2'); return; }
+  var cant = parseInt($v('vp-ps-cant'), 10) || 0; if (!(cant > 0)) { toast('La cantidad tiene que ser un número entero', 'r2'); return; }
+  var a = f.ID_ARTICULO ? (_VTA.ARTICULOS || []).filter(function(x) { return String(x.ID) === String(f.ID_ARTICULO); })[0] : null;
+  if (a && Number(a.PRECIO) > 0) VP_.ed.LINEAS.push({ TIPO: 'ARTICULO', ID_ARTICULO: a.ID, NOMBRE: a.NOMBRE, CANT: cant, NETO: Math.round(Number(a.PRECIO_SIN) * 100) / 100, DTO: 0, IVA: Number(a.IVA) || 21 });
+  else if (f.CON_IVA > 0) VP_.ed.LINEAS.push({ TIPO: 'SERVICIO', ID_ARTICULO: '', NOMBRE: f.NOMBRE, CANT: cant, NETO: Math.round(Number(f.SIN_IVA) * 100) / 100, DTO: 0, IVA: 21 });
+  else { toast('Ese trabajo no tiene precio: falta cargar la receta', 'r2'); return; }
+  $id('vp-ps-cant').value = 1; vpPintarLin();
+}
+
 function vpArtDe(txt) { var c = String(txt || '').split(' — ')[0].trim().toUpperCase(); return (_VTA.ARTICULOS || []).filter(function(a) { return String(a.CODIGO || '').toUpperCase() === c || String(a.ID) === c; })[0] || null; }
 function vpArtElegido() { var a = vpArtDe($v('vp-art')); if (a && $id('vp-neto')) $id('vp-neto').value = a.PRECIO_SIN ? a.PRECIO_SIN : ''; }
 function vpAgregarArt() {
