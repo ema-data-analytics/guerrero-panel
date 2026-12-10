@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101600';
+var EMA_BUILD = '202612101700';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6962,7 +6962,7 @@ function vpSrvInfo() {
   var box = $id('vp-ps-info'), b = $id('vp-ps-add'); if (!box) return;
   var f = vpSrvFila(), med = ($v('vp-ps-med') || '').trim();
   if (!f) { box.innerHTML = med ? '<span class="tred">No hay ninguna receta para la medida ' + vEsc(med) + ' en esa línea: hay que cargarla en Producción › Recetas para poder presupuestarla.</span>' : ''; if (b) b.disabled = true; return; }
-  if (String(f.LINEA || '').toUpperCase() === 'AGRICOLA') { box.innerHTML = '<span class="tred"><b>Precio agrícola en revisión:</b> las recetas agrícolas cargan medio envelope y medio inner por trabajo (herramental con 2 usos), y el precio sale inflado. Cargalo abajo en <b>Servicio</b> con el último precio facturado al cliente.</span>'; if (b) b.disabled = true; return; }
+  if (String(f.LINEA || '').toUpperCase() === 'AGRICOLA') { box.innerHTML = '<span class="tred"><b>Precio agrícola en revisión:</b> la planta todavía no definió el recorrido de cada trabajo agrícola: todos cargan las 13 estaciones (390 min) y el envelope e inner completos, y un vulcanizado sale como un retacado. Cargalo abajo en <b>Servicio</b> con el último precio facturado al cliente.</span>'; if (b) b.disabled = true; return; }
   var a = f.ID_ARTICULO ? (_VTA.ARTICULOS || []).filter(function(x) { return String(x.ID) === String(f.ID_ARTICULO); })[0] : null;
   var enLista = a && Number(a.PRECIO) > 0;
   box.innerHTML = enLista
