@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101930';
+var EMA_BUILD = '202612101520';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -13339,7 +13339,7 @@ function pcRecetaDe1(tipo, medida, trabajo, banda, marca) {
 async function renderProdCub() {
   var el = $id('page-produccion-cubiertas'); if (!el) return;
   el.innerHTML = '<div class="card"><div class="card-body tdim">Cargando...</div></div>';
-  try { PC_.d = await gsRun('gsPC_Datos'); } catch (e) { el.innerHTML = '<div class="al al-r">' + pcEsc(e.message) + '</div>'; return; }
+  try { PC_.d = pcSinPruebas(await gsRun('gsPC_Datos')); } catch (e) { el.innerHTML = '<div class="al al-r">' + pcEsc(e.message) + '</div>'; return; }
   pcPintar();
 }
 // 20/11/2026 (Anibal): en las grillas de la línea los botones van en la primera columna (no hay que deslizar hasta el final)
@@ -13350,7 +13350,16 @@ function pcAccPrimero() {
   });
 }
 (function() { if (typeof MutationObserver === 'undefined') return; var mo = new MutationObserver(function() { if (document.querySelector('table[data-accprim="1"]:not([data-accok])')) pcAccPrimero(); }); var go = function() { if (document.body) mo.observe(document.body, { childList: true, subtree: true }); else setTimeout(go, 300); }; go(); })();
-async function pcRecargar() { PC_.d = await gsRun('gsPC_Datos'); PC_.hd = null; pcPintar(); }
+function pcSinPruebas(d) { // 10/12/2026: las órdenes de prueba (PRUEBA-…) no se muestran en ninguna pantalla
+  if (!d) return d;
+  var esP = function(n) { return /^PRUEBA/i.test(String(n || '')); }, otP = {};
+  (d.ordTrabajo || []).forEach(function(o) { if (esP(o.NRO)) otP[String(o.ID_OTRAB)] = 1; });
+  if (d.ordTrabajo) d.ordTrabajo = d.ordTrabajo.filter(function(o) { return !esP(o.NRO); });
+  if (d.ots) d.ots = d.ots.filter(function(o) { return !esP(o.NRO_OT); });
+  if (d.cubiertas) d.cubiertas = d.cubiertas.filter(function(c) { return !otP[String(c.ID_OTRAB)]; });
+  return d;
+}
+async function pcRecargar() { PC_.d = pcSinPruebas(await gsRun('gsPC_Datos')); PC_.hd = null; pcPintar(); }
 
 // Cada sección de producción es una entrada propia del menú Producción (05/11/2026, Anibal): sin solapas.
 var PC_SECC = {
@@ -15259,7 +15268,7 @@ async function okfConfirmar() {
   if (PC_ && PC_.ot && String(PC_.ot.ot.ID_OT) === String(r.ID_OT) && $id('page-produccion-cubiertas') && !$id('page-produccion-cubiertas').classList.contains('hidden')) { try { await pcRecargar(); await pcAbrirOT(r.ID_OT); } catch (e) {} }
 }
 function okfTodos(v) { OKF_.d.LISTAS.forEach(function(x) { OKF_.sel[x.ID_CUB] = v; }); okfPintar(); }
-async function pcAsegDatos() { if (!PC_.d) PC_.d = await gsRun('gsPC_Datos'); return PC_.d; }
+async function pcAsegDatos() { if (!PC_.d) PC_.d = pcSinPruebas(await gsRun('gsPC_Datos')); return PC_.d; }
 async function pcImpOSDetalle(id) {
   await pcAsegDatos(); var r = await gsRun('gsPC_OTDetalle', id); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
   pcImpOSInforme(r, r.ot);
@@ -28311,7 +28320,7 @@ async function renderDocs() {
   var el = $id('page-documentos'); if (!el) return;
   el.innerHTML = '<div class="dc-wrap"><div class="al">Cargando…</div></div>';
   try {
-    if (typeof PC_ === 'undefined' || !PC_.d) { PC_.d = await gsRun('gsPC_Datos'); }
+    if (typeof PC_ === 'undefined' || !PC_.d) { PC_.d = pcSinPruebas(await gsRun('gsPC_Datos')); }
     var r = await gsRun('gsPC_Remitos', ''); DC_.rem = (r && r.REMITOS) || []; window.PC_REM = DC_.rem;
     // 02/11/2026: también facturas, notas de crédito y de débito (si el usuario ve ventas)
     try { DC_.vta = await gsRun('gsVTA_Datos'); if (DC_.vta && typeof _VTA !== 'undefined' && !_VTA) _VTA = DC_.vta; } catch (e2) { DC_.vta = null; }
