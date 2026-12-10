@@ -9410,13 +9410,20 @@ function ccSeccionDebe_(key, id, p, fav, hoy) {
   var acum = 0, pond = 0, filas = '';
   lst.forEach(function(v) { acum = Math.round((acum + v.SALDO) * 100) / 100; var dias = Math.max(0, Math.floor((hoy - v.FECHA) / 86400000)); pond += dias * v.SALDO;
     filas += '<tr><td>' + ccEsc(v.TIPO) + '</td><td>' + ccEsc(v.NRO) + '</td><td>' + fmtD(v.FECHA) + '</td><td class="n">' + fmt(v.TOTAL) + '</td><td class="n">' + fmt(Math.round((v.TOTAL - v.SALDO) * 100) / 100) + '</td><td class="n"><b>' + fmt(v.SALDO) + '</b></td><td class="n">' + fmt(acum) + '</td><td class="n">' + dias + '</td></tr>'; });
-  var f = fav[String(id)] || 0, neto = Math.round((acum - f) * 100) / 100, prom = acum > 0 ? Math.round(pond / acum) : 0;
-  return { nom: nom, total: acum, fav: f, neto: neto, n: lst.length, html:
+  var f = fav[String(id)] || 0, prom = acum > 0 ? Math.round(pond / acum) : 0;
+  // Lo que la cuenta corriente tiene además de las facturas (cheques rechazados, ajustes): el saldo final siempre es el de la cuenta corriente
+  var sal = Math.round((S.sal[String(id)] || 0) * 100) / 100, otros = Math.round((sal - (acum - f)) * 100) / 100, otrosTxt = '';
+  if (Math.abs(otros) > 0.005) {
+    var chq = S.movs.filter(function(m) { return String(m[C.idEnt]) === String(id) && String(m.TIPO_COMP || '').indexOf('CHEQUE_RECHAZADO') === 0; }).map(function(m) { return 'cheque rechazado ' + (m.NRO_COMP || '') + ' (' + fmt(m.IMPORTE) + ')'; });
+    otrosTxt = '<div style="margin-top:6px;font-size:12px">' + (otros > 0 ? 'Otros débitos de la cuenta' : 'Otros créditos de la cuenta') + (chq.length ? ' — ' + ccEsc(chq.join(', ')) : ' (ajustes)') + ': <b>' + fmt(Math.abs(otros)) + '</b></div>';
+  }
+  var neto = sal;
+  return { nom: nom, total: acum, fav: f, otros: otros, neto: neto, n: lst.length, html:
     '<div class="dat"><div><b>' + C.Quien + '</b>' + ccEsc(nom) + '</div><div><b>CUIT</b>' + ccEsc(C.cuit(e) || '—') + '</div><div><b>Facturas pendientes</b>' + lst.length + '</div><div><b>Antigüedad promedio</b>' + prom + ' días</div></div>' +
     '<table><thead><tr><th>Comprobante</th><th>Número</th><th>Fecha</th><th class="n">Importe</th><th class="n">Pagado</th><th class="n">Saldo factura</th><th class="n">Saldo cuenta</th><th class="n">Días</th></tr></thead><tbody>' +
     (filas || '<tr><td colspan="8">No tiene facturas pendientes.</td></tr>') +
     '<tr class="tot"><td colspan="5"><b>Total facturas pendientes</b></td><td class="n"><b>' + fmt(acum) + '</b></td><td colspan="2"></td></tr></tbody></table>' +
-    (f > 0.005 ? '<div style="margin-top:6px;font-size:12px">Pagos a cuenta sin aplicar a facturas: <b>' + fmt(f) + '</b></div>' : '') +
+    otrosTxt + (f > 0.005 ? '<div style="margin-top:6px;font-size:12px">Pagos a cuenta sin aplicar a facturas: <b>' + fmt(f) + '</b></div>' : '') +
     '<div style="margin-top:6px;font-size:14px;font-weight:800">' + (neto > 0.005 ? (key === 'ctc' ? 'Saldo a cobrar: ' : 'Saldo a pagar: ') + fmt(neto) : (neto < -0.005 ? 'Saldo a favor: ' + fmt(-neto) : 'No debe nada')) + '</div>' };
 }
 async function ctpLoQueDebe(idProv) {
@@ -9430,13 +9437,13 @@ async function ccLoQueDeben(key) {
   var C = CC_CFG[key], S = CC_[key]; if (!S) return;
   var d; try { d = await ccPendientes_(key); } catch (e) { toast(e.message, 'r2'); return; }
   var hoy = Date.now(), con = {}; d.pend.forEach(function(x) { con[x.ID] = 1; });
-  var ids = ccFiltrarRes(key).map(function(e) { return String(e[C.idEnt]); }).filter(function(id) { return con[id]; });
+  var ids = ccFiltrarRes(key).map(function(e) { return String(e[C.idEnt]); }).filter(function(id) { return con[id] || Math.abs(S.sal[id] || 0) > 0.005; });
   if (!ids.length) { toast('Nadie de la lista tiene facturas pendientes', 'r2'); return; }
   var secs = ids.map(function(id) { return ccSeccionDebe_(key, id, d.pend, d.fav, hoy); }).sort(function(a, b) { return b.neto - a.neto; });
-  var tot = secs.reduce(function(t, s) { return t + s.total; }, 0), totFav = secs.reduce(function(t, s) { return t + s.fav; }, 0), totNeto = Math.round((tot - totFav) * 100) / 100;
-  var res = '<table><thead><tr><th>' + C.Quien + '</th><th class="n">Facturas</th><th class="n">Pendiente</th><th class="n">A cuenta</th><th class="n">Saldo</th></tr></thead><tbody>' +
-    secs.map(function(s) { return '<tr><td>' + ccEsc(s.nom) + '</td><td class="n">' + s.n + '</td><td class="n">' + fmt(s.total) + '</td><td class="n">' + (s.fav > 0.005 ? fmt(s.fav) : '') + '</td><td class="n"><b>' + fmt(s.neto) + '</b></td></tr>'; }).join('') +
-    '<tr class="tot"><td><b>Total</b></td><td class="n"><b>' + secs.reduce(function(t, s) { return t + s.n; }, 0) + '</b></td><td class="n"><b>' + fmt(Math.round(tot * 100) / 100) + '</b></td><td class="n"><b>' + fmt(Math.round(totFav * 100) / 100) + '</b></td><td class="n"><b>' + fmt(totNeto) + '</b></td></tr></tbody></table>';
+  var tot = secs.reduce(function(t, s) { return t + s.total; }, 0), totFav = secs.reduce(function(t, s) { return t + s.fav; }, 0), totOtros = secs.reduce(function(t, s) { return t + s.otros; }, 0), totNeto = secs.reduce(function(t, s) { return t + s.neto; }, 0);
+  var res = '<table><thead><tr><th>' + C.Quien + '</th><th class="n">Facturas</th><th class="n">Pendiente</th><th class="n">Otros (cheques rech.)</th><th class="n">A cuenta</th><th class="n">Saldo</th></tr></thead><tbody>' +
+    secs.map(function(s) { return '<tr><td>' + ccEsc(s.nom) + '</td><td class="n">' + s.n + '</td><td class="n">' + fmt(s.total) + '</td><td class="n">' + (Math.abs(s.otros) > 0.005 ? fmt(s.otros) : '') + '</td><td class="n">' + (s.fav > 0.005 ? fmt(s.fav) : '') + '</td><td class="n"><b>' + fmt(s.neto) + '</b></td></tr>'; }).join('') +
+    '<tr class="tot"><td><b>Total</b></td><td class="n"><b>' + secs.reduce(function(t, s) { return t + s.n; }, 0) + '</b></td><td class="n"><b>' + fmt(Math.round(tot * 100) / 100) + '</b></td><td class="n"><b>' + fmt(Math.round(totOtros * 100) / 100) + '</b></td><td class="n"><b>' + fmt(Math.round(totFav * 100) / 100) + '</b></td><td class="n"><b>' + fmt(Math.round(totNeto * 100) / 100) + '</b></td></tr></tbody></table>';
   var h = pcEncImp(key === 'ctc' ? 'LO QUE NOS DEBEN' : 'LO QUE LES DEBEMOS', C.titulo, 'Al ' + fmtD(hoy) + ' · ' + ids.length + ' ' + (ids.length === 1 ? C.quien : C.quienes)) +
     '<div style="font-size:13px;font-weight:800;margin:6px 0">Resumen</div>' + res +
     secs.map(function(s) { return '<div style="page-break-inside:avoid;margin-top:18px;border-top:2px solid #333;padding-top:8px"><div style="font-size:14px;font-weight:800">' + ccEsc(s.nom) + '</div>' + s.html + '</div>'; }).join('');
