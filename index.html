@@ -8214,7 +8214,7 @@ function combVer(id) {
   var c = combBuscar(id); if (!c) { toast('No se encontró la carga', 'r2'); return; }
   var an = c.ESTADO_COMB === 'ANULADO', fila = function(l, v) { return '<tr><td class="tdim" style="width:42%">' + l + '</td><td><b>' + v + '</b></td></tr>'; };
   showModal('<div class="mh"><span class="mt"><i class="fas fa-gas-pump"></i> Carga N° ' + pcEsc(id) + ' — ' + pcEsc(c.PATENTE || '') + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
-    (an ? '<div class="al al-r" style="margin-bottom:8px"><b>ANULADA</b> el ' + fmtD(c.FECHA_ANULACION) + ' · Motivo: ' + pcEsc(c.MOTIVO_ANULACION || '—') + '</div>' : '') +
+    (an ? '<div class="al al-r" style="margin-bottom:8px"><b>ANULADA</b> el ' + fmtD(Number(c.FECHA_ANULACION) || c.FECHA_ANULACION) + ' · Motivo: ' + pcEsc(c.MOTIVO_ANULACION || '—') + '</div>' : '') +
     '<table style="width:100%;font-size:13px">' +
     fila('Fecha y hora', fmtD(c.FECHA) + ' ' + pcEsc(c.HORA || '')) + fila('Vehículo', pcEsc((c.PATENTE || '') + ' ' + (c.TIPO_VEHICULO || ''))) + fila('Chofer', pcEsc(c.CHOFER || '—')) +
     fila('Combustible', pcEsc(c.TIPO_COMBUSTIBLE || '—') + (String(c.LLENO) === '1' ? ' · tanque lleno' : ' · carga parcial')) + fila('Litros', fmtN(c.LITROS)) + fila('Precio por litro', fmt(c.PRECIO_LITRO || 0)) +
