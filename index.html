@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cmb101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cmb101220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4043,7 +4043,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612100930';
+var EMA_BUILD = '202612100940';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -8233,7 +8233,7 @@ function combNueva() {
     '<div class="fr" style="flex-wrap:wrap">' +
     '<div class="fg"><label class="fl">Vehículo *</label><select id="cb-veh" class="fs" onchange="autoFillVehiculo()"><option value="">Seleccionar</option>' + vehOpts + '</select></div>' +
     '<div class="fg"><label class="fl">Fecha *</label><input id="cb-fecha" class="fi" type="date" value="' + fechaISO(new Date()) + '"/></div>' +
-    '<div class="fg"><label class="fl">Hora de carga *</label><input id="cb-hora" class="fi" type="time" value="' + new Date().toTimeString().slice(0, 5) + '"/></div>' +
+    '<div class="fg"><label class="fl">Hora de la carga * <span class="tdim">(la del tique)</span></label><input id="cb-hora" class="fi" type="time" value="" required/></div>' +
     '<div class="fg"><label class="fl">Caja / forma de pago *</label><select id="cb-caja" class="fs"><option value="">Seleccionar caja</option>' + cajaOpts + '</select></div></div>' +
     '<div class="fr" style="flex-wrap:wrap">' + cmbCampos('cb', { choferes: d.ch, kmPh: 'Km del cuentakilómetros', provs: d.provs }) + '</div>' +
     '</div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="cb-btn" onclick="confirmarCombustible()"><i class="fas fa-check"></i> Registrar carga</button></div>');
@@ -8268,7 +8268,7 @@ async function confirmarCombustible() {
   // 02/12/2026: misma carga que la flota (todo obligatorio y 3 fotos); mueve la caja y entra en los egresos (servidor: gsADM_Grabar COMBUSTIBLE)
   var vehId = $v('cb-veh'); if (!vehId) { toast('Seleccionar vehículo','r2'); return; }
   if (!$v('cb-fecha')) { toast('Falta la fecha','r2'); return; }
-  if (!$v('cb-hora')) { toast('Falta la hora de la carga','r2'); return; }
+  if (!/^([01]?\d|2[0-3]):[0-5]\d/.test($v('cb-hora') || '')) { toast('Falta la hora de la carga: poné la que dice el tique','r2'); var hEl = $id('cb-hora'); if (hEl) { hEl.focus(); hEl.style.borderColor = '#dc2626'; } return; }
   var caja = $v('cb-caja'); if (!caja) { toast('Elegí de qué caja sale la plata','r2'); return; }
   var sel = $id('cb-veh'), pat = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].getAttribute('data-patente') : '';
   var btn = $id('cb-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
