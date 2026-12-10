@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "imp101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "vpm101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101700';
+var EMA_BUILD = '202612101900';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6891,7 +6891,8 @@ function vpTabla() {
         '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver" onclick="vpVer(' + p.ID_VP + ')"><i class="fas fa-eye"></i></button> ' +
         '<button class="btn btn-xs btn-s" title="Imprimir o guardar en PDF para mandar" onclick="vpImprimir(' + p.ID_VP + ')"><i class="fas fa-print"></i></button> ' +
         '<button class="btn btn-xs btn-s" title="Copiar en un presupuesto nuevo (para cambiar algo)" onclick="vpCopiar(' + p.ID_VP + ')"><i class="fas fa-copy"></i></button>' +
-        (vivo ? ' <button class="btn btn-xs btn-g" title="El cliente aceptó: pasar a venta" onclick="vpPasarPedir(' + p.ID_VP + ')"><i class="fas fa-cart-arrow-down"></i></button>' +
+        (vivo ? ' <button class="btn btn-xs btn-w" title="Modificar (mismo número)" onclick="vpModificar(' + p.ID_VP + ')"><i class="fas fa-pen"></i></button>' +
+          ' <button class="btn btn-xs btn-g" title="El cliente aceptó: pasar a venta" onclick="vpPasarPedir(' + p.ID_VP + ')"><i class="fas fa-cart-arrow-down"></i></button>' +
           ' <button class="btn btn-xs btn-d" title="Anular" onclick="vpAnular(' + p.ID_VP + ')"><i class="fas fa-ban"></i></button>' : '') + '</td></tr>';
     }).join('');
   var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + ' presupuesto' + (fil.length === 1 ? '' : 's') + ' · página ' + (VP_.pag + 1) + ' de ' + pags + '</span>' +
@@ -6901,13 +6902,14 @@ function vpTabla() {
 // ── Armar un presupuesto nuevo ──
 function vpLinCalc(l) { var nu = Math.round(l.NETO * (1 - l.DTO / 100) * 100) / 100, iu = Math.round(nu * l.IVA / 100 * 100) / 100; return { nu: nu, sub: Math.round((nu + iu) * l.CANT * 100) / 100, base: Math.round(nu * l.CANT * 100) / 100 }; }
 function vpTot(ls) { var porAl = {}; ls.forEach(function(l) { porAl[l.IVA] = (porAl[l.IVA] || 0) + vpLinCalc(l).base; }); var tn = 0, ti = 0; Object.keys(porAl).forEach(function(k) { var b = Math.round(porAl[k] * 100) / 100; tn += b; ti += Math.round(b * Number(k) / 100 * 100) / 100; }); tn = Math.round(tn * 100) / 100; ti = Math.round(ti * 100) / 100; return { neto: tn, iva: ti, total: Math.round((tn + ti) * 100) / 100 }; }
-function vpNuevo(base) {
-  VP_.ed = { ID_CLIENTE: base ? base.ID_CLIENTE : '', VALIDEZ: base ? base.VALIDEZ_DIAS : 15, OBS: base ? base.OBS : '', LINEAS: base ? base.LINEAS.map(function(l) { return { TIPO: l.TIPO, ID_ARTICULO: l.ID_ARTICULO, NOMBRE: l.NOMBRE, CANT: l.CANT, NETO: l.NETO, DTO: l.DTO, IVA: l.IVA }; }) : [] };
+function vpNuevo(base, modo) {
+  var mod = modo === 'MOD' && base;
+  VP_.ed = { ID_VP: mod ? base.ID_VP : '', ID_CLIENTE: base ? base.ID_CLIENTE : '', VALIDEZ: base ? base.VALIDEZ_DIAS : 15, OBS: base ? base.OBS : '', LINEAS: base ? base.LINEAS.map(function(l) { return { TIPO: l.TIPO, ID_ARTICULO: l.ID_ARTICULO, NOMBRE: l.NOMBRE, CANT: l.CANT, NETO: l.NETO, DTO: l.DTO, IVA: l.IVA }; }) : [] };
   var arts = (_VTA.ARTICULOS || []).filter(function(a) { return a.NOMBRE; });
-  showModal('<div class="mh"><span class="mt"><i class="fas fa-file-signature" style="color:var(--accent)"></i> Nuevo presupuesto' + (base ? ' (copia de ' + vEsc(base.NRO) + ')' : '') + '</span><button class="mc" onclick="closeModal()">×</button></div>' +
+  showModal('<div class="mh"><span class="mt"><i class="fas fa-file-signature" style="color:var(--accent)"></i> ' + (mod ? 'Modificar presupuesto ' + vEsc(base.NRO) : 'Nuevo presupuesto' + (base ? ' (copia de ' + vEsc(base.NRO) + ')' : '')) + '</span><button class="mc" onclick="closeModal()">×</button></div>' +
     '<div class="mb2"><div class="al al-b mb3" style="font-size:12px">Solo para mandar al cliente: <b>no mueve stock ni cuenta corriente</b>.</div>' +
     '<div class="fr" style="gap:8px;flex-wrap:wrap"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Cliente *</label><select class="fs" id="vp-cli">' + vrCliOpts(VP_.ed.ID_CLIENTE) + '</select></div>' +
-    '<div class="fg" style="width:150px"><label class="fl">Fecha *</label><input class="fi" id="vp-fecha" type="date" value="' + vbHoy(0) + '"></div>' +
+    '<div class="fg" style="width:150px"><label class="fl">Fecha *</label><input class="fi" id="vp-fecha" type="date" value="' + (mod ? vpFechaIso(base.FECHA) : vbHoy(0)) + '"></div>' +
     '<div class="fg" style="width:130px"><label class="fl">Válido por (días) *</label><input class="fi" id="vp-val" type="number" min="1" max="365" step="1" value="' + VP_.ed.VALIDEZ + '"></div></div>' +
     '<div class="sec-div">SERVICIO DE PRODUCCIÓN (RECAPADO, RETACADO, VULCANIZADO, REFUERZOS…)</div>' +
     '<div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap"><div class="fg" style="width:140px"><label class="fl">Línea</label><select class="fs" id="vp-ps-lin" onchange="vpSrvMedidas()"><option value="AGRICOLA">Agrícola</option><option value="CAMIONES">Camiones</option></select></div>' +
@@ -6962,7 +6964,6 @@ function vpSrvInfo() {
   var box = $id('vp-ps-info'), b = $id('vp-ps-add'); if (!box) return;
   var f = vpSrvFila(), med = ($v('vp-ps-med') || '').trim();
   if (!f) { box.innerHTML = med ? '<span class="tred">No hay ninguna receta para la medida ' + vEsc(med) + ' en esa línea: hay que cargarla en Producción › Recetas para poder presupuestarla.</span>' : ''; if (b) b.disabled = true; return; }
-  if (String(f.LINEA || '').toUpperCase() === 'AGRICOLA') { box.innerHTML = '<span class="tred"><b>Precio agrícola en revisión:</b> la planta todavía no definió el recorrido de cada trabajo agrícola: todos cargan las 13 estaciones (390 min) y el envelope e inner completos, y un vulcanizado sale como un retacado. Cargalo abajo en <b>Servicio</b> con el último precio facturado al cliente.</span>'; if (b) b.disabled = true; return; }
   var a = f.ID_ARTICULO ? (_VTA.ARTICULOS || []).filter(function(x) { return String(x.ID) === String(f.ID_ARTICULO); })[0] : null;
   var enLista = a && Number(a.PRECIO) > 0;
   box.innerHTML = enLista
@@ -6972,7 +6973,6 @@ function vpSrvInfo() {
 }
 function vpSrvAgregar() {
   var f = vpSrvFila(); if (!f) { toast('Elegí la medida y el trabajo', 'r2'); return; }
-  if (String(f.LINEA || '').toUpperCase() === 'AGRICOLA') { toast('Precio agrícola en revisión: cargalo como Servicio con el último precio facturado', 'r2'); return; }
   var cant = parseInt($v('vp-ps-cant'), 10) || 0; if (!(cant > 0)) { toast('La cantidad tiene que ser un número entero', 'r2'); return; }
   var a = f.ID_ARTICULO ? (_VTA.ARTICULOS || []).filter(function(x) { return String(x.ID) === String(f.ID_ARTICULO); })[0] : null;
   if (a && Number(a.PRECIO) > 0) VP_.ed.LINEAS.push({ TIPO: 'ARTICULO', ID_ARTICULO: a.ID, NOMBRE: a.NOMBRE, CANT: cant, NETO: Math.round(Number(a.PRECIO_SIN) * 100) / 100, DTO: 0, IVA: Number(a.IVA) || 21 });
@@ -7012,13 +7012,15 @@ async function vpGrabar() {
   if (!cli) { toast('Elegí el cliente', 'r2'); return; } if (!e.LINEAS.length) { toast('Agregá al menos un renglón', 'r2'); return; } if (!(val >= 1 && val <= 365)) { toast('La validez tiene que ser de 1 a 365 días', 'r2'); return; }
   var b = $id('vp-ok'); b.disabled = true;
   try {
-    var r = await gsRun('gsVP_Grabar', { ID_CLIENTE: cli, FECHA: $v('vp-fecha'), VALIDEZ_DIAS: val, OBS: $v('vp-obs'), LINEAS: e.LINEAS });
+    var r = await gsRun('gsVP_Grabar', { ID_VP: e.ID_VP || '', ID_CLIENTE: cli, FECHA: $v('vp-fecha'), VALIDEZ_DIAS: val, OBS: $v('vp-obs'), LINEAS: e.LINEAS });
     if (!r || !r.ok) { toast((r && r.error) || 'No se pudo grabar', 'r2'); b.disabled = false; return; }
-    closeModal(); toast('Presupuesto ' + r.NRO + ' grabado ✓ · ' + fmt(r.TOTAL) + ' · no movió stock ni cuenta corriente', 'g');
+    closeModal(); toast('Presupuesto ' + r.NRO + (r.MODIFICADO ? ' modificado' : ' grabado') + ' ✓ · ' + fmt(r.TOTAL) + ' · no movió stock ni cuenta corriente', 'g');
     await vpPagina(); vpImprimir(r.ID_VP);
   } catch (x) { toast(x.message || x, 'r2'); b.disabled = false; }
 }
 function vpCopiar(id) { var p = vpBuscar(id); if (p) vpNuevo(p); }
+function vpModificar(id) { var p = vpBuscar(id); if (p) vpNuevo(p, 'MOD'); }
+function vpFechaIso(ms) { var d = new Date(Number(ms) || Date.now()); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 // ── Ver / imprimir ──
 function vpVer(id) {
   var p = vpBuscar(id); if (!p) return;
