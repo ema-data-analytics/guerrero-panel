@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "cc101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "vp101220262"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -2643,6 +2643,7 @@ tfoot td{border-top:2px solid var(--border);background:#eef6ff;font-weight:700;f
       </div></div>
       <div class="sb-grp" data-g="vta"><div class="sb-gh" onclick="menuGrupo('vta')"><span class="sb-gi-ic">🧾</span><span class="sb-gt">Ventas</span><span class="sb-car">›</span></div><div class="sb-gl">
         <div class="nav-item" data-page="ventas"><span class="nav-icon"><i class="fas fa-shopping-cart"></i></span> Ventas y facturas</div>
+        <div class="nav-item" data-page="ventas" data-acc="presup"><span class="nav-icon"><i class="fas fa-file-signature"></i></span> Presupuestos (no mueven nada)</div>
         <div class="nav-item" data-page="ventas" data-acc="rem-venta"><span class="nav-icon"><i class="fas fa-truck"></i></span> Remitos</div>
         <div class="nav-item" data-page="ventas" data-acc="fact-rem"><span class="nav-icon"><i class="fas fa-file-invoice"></i></span> Facturar remitos</div>
         <div class="nav-item" data-page="documentos"><span class="nav-icon"><i class="fas fa-file-pdf"></i></span> Documentos para el cliente</div>
@@ -3197,6 +3198,7 @@ function menuClick(el) {
   var pg = el.dataset.page, acc = el.dataset.acc || '';
   if (acc === 'ped-prov') { document.body.classList.remove('sb-abierto'); if (typeof npLista === 'function') npLista(); return; }
   if (acc === 'rem-venta' && typeof VB_ !== 'undefined') VB_.accion = 'REMITOS';
+  if (acc === 'presup' && typeof VB_ !== 'undefined') VB_.accion = 'PRESUP';
   if (acc === 'fact-rem' && typeof VB_ !== 'undefined') VB_.accion = 'FACTURAR';
   if (acc === 'rem-int') window._stAccion = 'rem-int';
   if (acc.indexOf('pc-') === 0 && typeof PC_ !== 'undefined') { PC_.tab = acc.substring(3); PC_.otNueva = false; PC_.osNueva = false; }
@@ -4043,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101200';
+var EMA_BUILD = '202612101301';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -6343,7 +6345,7 @@ async function sbMigrar() {
 // → renglones (cada uno se graba al agregarlo) → entrega y cobro → Confirmar (recién ahí: número, stock y cuenta corriente).
 var _VTA = null, ventaItems = [], _vtaFormas = [];
 var VB_ = { f: { desde: '', hasta: '', cli: '', tipo: '', estado: '' }, bor: null, editBd: '' };
-var VTA_TIPO_TXT = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', PRESUPUESTO: 'Presupuesto', NC_A: 'NC A', NC_B: 'NC B', NC_INTERNA: 'NC interna', ND_A: 'ND A', ND_B: 'ND B', FACTURA_A51: 'Factura A (op. sujeta a retención)', NC_A53: 'NC A (op. sujeta a retención)', FCE_A: 'Factura de Crédito Electrónica A' };
+var VTA_TIPO_TXT = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', PRESUPUESTO: 'Venta X (sin factura)', NC_A: 'NC A', NC_B: 'NC B', NC_INTERNA: 'NC interna', ND_A: 'ND A', ND_B: 'ND B', FACTURA_A51: 'Factura A (op. sujeta a retención)', NC_A53: 'NC A (op. sujeta a retención)', FCE_A: 'Factura de Crédito Electrónica A' };
 var COB_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta', CHEQUE_TERCERO: 'Cheque', RETENCION: 'Retención', SISTEMA_VIEJO: 'Sistema viejo', REDONDEO: 'Redondeo' };
 function vEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function vNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
@@ -6375,11 +6377,13 @@ async function renderVentas() {
   try { _VTA = await gsRun('gsVTA_Datos'); }
   catch (e) { el.innerHTML = '<div class="content"><div class="al al-r">No se pudieron cargar las ventas: ' + vEsc(e.message || e) + '</div></div>'; return; }
   if (!VB_.f.desde) { VB_.f.desde = vbHoy(30); VB_.f.hasta = vbHoy(0); }
+  // Menú: Presupuestos y Remitos abren su pantalla aunque haya un comprobante abierto (queda guardado «en carga» en Ventas)
+  var acc = VB_.accion || ''; VB_.accion = '';
+  if (acc === 'PRESUP') { VB_.bor = null; return vpPagina(); }
+  if (acc === 'REMITOS') { VB_.bor = null; return vrRemitos(); }
   if (VB_.bor && VB_.bor.ESTADO === 'BORRADOR') return vbEditor();
   vbLista();
-  // Botones del celular: Facturar remitos y Remitos de venta abren directo su ventana
-  var acc = VB_.accion || ''; VB_.accion = '';
-  if (acc === 'FACTURAR') vrFacturar(); else if (acc === 'REMITOS') vrRemitos();
+  if (acc === 'FACTURAR') vrFacturar();
 }
 
 // ── Lista de comprobantes ──
@@ -6398,7 +6402,7 @@ function vbLista() {
     '<div class="fg"><label class="fl">Hasta</label><input type="date" class="fi" value="' + vEsc(f.hasta) + '" onchange="VB_.f.hasta=this.value;vbGrilla()"/></div>' +
     '<div class="fg" style="flex:2;min-width:180px"><label class="fl">Cliente o N°</label><input class="fi" value="' + vEsc(f.cli) + '" placeholder="Nombre, CUIT o número" oninput="VB_.f.cli=this.value;clearTimeout(window._vbT);window._vbT=setTimeout(vbGrilla,250)"/></div>' +
     '<div class="fg"><label class="fl">Tipo</label><select class="fs" onchange="VB_.f.tipo=this.value;vbGrilla()">' +
-    [['', 'Todos'], ['FACTURA', 'Facturas'], ['PRESUPUESTO', 'Presupuestos'], ['NC', 'Notas de crédito'], ['ND', 'Notas de débito']].map(function(o) { return '<option value="' + o[0] + '"' + (f.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    [['', 'Todos'], ['FACTURA', 'Facturas'], ['PRESUPUESTO', 'Ventas X (sin factura)'], ['NC', 'Notas de crédito'], ['ND', 'Notas de débito']].map(function(o) { return '<option value="' + o[0] + '"' + (f.tipo === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
     '<div class="fg"><label class="fl">Estado</label><select class="fs" onchange="VB_.f.estado=this.value;vbGrilla()">' +
     [['', 'Todos'], ['CARGA', 'En carga'], ['DEBE', 'Con saldo'], ['COBRADO', 'Cobrados'], ['ANULADA', 'Anulados']].map(function(o) { return '<option value="' + o[0] + '"' + (f.estado === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
     '</div></div></div>' +
@@ -6410,7 +6414,7 @@ function vbFilas() {
   var f = VB_.f, d0 = vbFechaMs(f.desde), d1 = vbFechaMs(f.hasta) + 86400000 - 1, q = String(f.cli || '').toLowerCase().trim();
   var filas = [];
   (_VTA.BORRADORES || []).forEach(function(b) {
-    filas.push({ CARGA: true, ID: b.ID_BOR, FECHA: vbFechaMs(b.FECHA), NRO: 'En carga #' + b.ID_BOR, TIPO: b.TIPO_COMP, TIPO_TXT: b.COMPROBANTE, CLIENTE: b.CLIENTE, CUIT: '', TOTAL: b.TOTAL, SALDO: 0, ESTADO: 'CARGA', RENG: b.RENGLONES });
+    filas.push({ CARGA: true, ID: b.ID_BOR, FECHA: vbFechaMs(b.FECHA), NRO: 'En carga #' + b.ID_BOR, TIPO: b.TIPO_COMP, TIPO_TXT: vbComp(b), CLIENTE: b.CLIENTE, CUIT: '', TOTAL: b.TOTAL, SALDO: 0, ESTADO: 'CARGA', RENG: b.RENGLONES });
   });
   (_VTA.VENTAS || []).forEach(function(v) {
     var c = vtaCli(v.CLIENTE), tb = v.TIPO_COMP.indexOf('NC') === 0 ? 'NC' : (v.TIPO_COMP.indexOf('ND') === 0 ? 'ND' : (v.TIPO_COMP === 'PRESUPUESTO' ? 'PRESUPUESTO' : 'FACTURA'));
@@ -6468,7 +6472,7 @@ async function vbAbrir(id) {
 function vbEditor() {
   var el = $id('page-ventas'), b = VB_.bor, nuevo = !b.ID_BOR, nd = b.TIPO_COMP === 'ND', nc = b.TIPO_COMP === 'NC' || nd, imp = nc && (nd || b.NC_TIPO === 'IMPORTE');
   var cli = vtaCli(b.ID_CLIENTE);
-  var titulo = nuevo ? 'Nuevo comprobante' : (b.COMPROBANTE || b.TIPO_COMP) + ' · en carga #' + b.ID_BOR;
+  var titulo = nuevo ? 'Nuevo comprobante' : vbComp(b) + ' · en carga #' + b.ID_BOR;
   el.innerHTML =
     '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-file-invoice" style="color:var(--accent)"></i> ' + vEsc(titulo) + '</div>' +
     '<div class="page-sub">' + (nuevo ? 'Paso 1: elegí el cliente y grabá el encabezado' : 'Se graba todo a medida que cargás. El número, el stock y la cuenta corriente se aplican al Confirmar.') + '</div></div>' +
@@ -6477,7 +6481,7 @@ function vbEditor() {
     // Encabezado
     '<div class="card mb3"><div class="card-hd"><span class="card-title">1 · Encabezado</span>' + (nuevo ? '' : '<span class="badge b-green">Grabado</span>') + '</div><div class="card-body">' +
     '<div class="fr" style="flex-wrap:wrap"><div class="fg"><label class="fl">Tipo *</label><select id="vb-tipo" class="fs" style="font-weight:700" onchange="vbTipoCambio()">' +
-    [['FACTURA', 'Factura (A o B según el cliente)'], ['PRESUPUESTO', 'Presupuesto (comprobante X: no va a ARCA)'], ['NC', 'Nota de crédito'], ['ND', 'Nota de débito (intereses, diferencias, cheque rechazado)']].map(function(o) { return '<option value="' + o[0] + '"' + (b.TIPO_COMP === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    [['FACTURA', 'Factura (A o B según el cliente)'], ['PRESUPUESTO', 'Venta X (sin factura): no va a ARCA, sí descuenta stock y va a la cuenta corriente'], ['NC', 'Nota de crédito'], ['ND', 'Nota de débito (intereses, diferencias, cheque rechazado)']].map(function(o) { return '<option value="' + o[0] + '"' + (b.TIPO_COMP === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
     '<div class="fg"><label class="fl">Fecha *</label><input id="vb-fecha" type="date" class="fi" value="' + vEsc(b.FECHA) + '"/></div>' +
     '<div class="fg" id="vb-entrega-w"' + (nc ? ' style="display:none"' : '') + '><label class="fl">Entrega</label><select id="vb-entrega" class="fs"><option value="MOSTRADOR"' + (b.TIPO_ENTREGA !== 'REMITO' ? ' selected' : '') + '>Mostrador — sale del stock al confirmar</option><option value="REMITO"' + (b.TIPO_ENTREGA === 'REMITO' ? ' selected' : '') + '>Con remito — sale del stock al entregar</option></select></div></div>' +
     '<div class="fr" style="flex-wrap:wrap"><div class="fg" style="flex:2;min-width:220px"><label class="fl">Cliente *</label><input id="vb-cli-q" class="fi" placeholder="Buscar por nombre o CUIT…" oninput="vbCliFiltrar()" value=""/>' +
@@ -6652,7 +6656,7 @@ async function vbConfirmar() {
   var sinP = (b.LINEAS || []).filter(function(l) { return !Number(l.SIN_CARGO) && !(Number(l.NETO) > 0); }).map(function(l) { return l.NOMBRE; });
   if (sinP.length) { toast('Falta el precio de: ' + sinP.join(', ') + '. Tocá ✏ en el renglón, escribí el precio neto (o marcalo sin cargo) y grabalo.', 'r2'); return; }
   var cob = 0; formas.forEach(function(f) { cob += Number(f.IMPORTE) || 0; });
-  var txt = '¿Confirmar ' + (b.COMPROBANTE || b.TIPO_COMP) + ' a ' + (b.CLIENTE || '') + ' por ' + fmt(b.TOTAL) + '?' + (b.TIPO_COMP === 'NC' ? ' Descuenta de la cuenta corriente.' : ' Se cobra ahora ' + fmt(cob) + ' y queda en cuenta corriente ' + fmt(vR2(b.TOTAL - cob)) + '.') + (b.TIPO_COMP === 'NC' ? ' Después no se modifica: si hace falta, se anula.' : ' Después no se modifica: se anula o se hace nota de crédito.');
+  var txt = '¿Confirmar ' + vbComp(b) + ' a ' + (b.CLIENTE || '') + ' por ' + fmt(b.TOTAL) + '?' + (b.TIPO_COMP === 'NC' ? ' Descuenta de la cuenta corriente.' : ' Se cobra ahora ' + fmt(cob) + ' y queda en cuenta corriente ' + fmt(vR2(b.TOTAL - cob)) + '.') + (b.TIPO_COMP === 'NC' ? ' Después no se modifica: si hace falta, se anula.' : ' Después no se modifica: se anula o se hace nota de crédito.');
   if (!(await uiConfirmar(txt, 'Sí, confirmar'))) return;
   var bt = $id('vb-conf'); bt.disabled = true; bt.innerHTML = 'Confirmando…';
   try {
@@ -6677,7 +6681,7 @@ async function vtaImprimir(id) {
     var r = await gsRun('gsVTA_Detalle', id); if (!r || !r.ok) { toast((r && r.error) || 'No encontrado', 'r2'); return; }
     var v = r.VENTA, an = v.ESTADO === 'ANULADA', tit = (VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP).toUpperCase();
     if (v.FE && v.FE.CAE) { await feImprimir(r); return; }
-    var h = pcEncImp(tit + (v.TIPO_COMP === 'PRESUPUESTO' ? ' (X · no válido como factura)' : ''), v.NRO_COMP, fmtD(v.FECHA)) +
+    var h = pcEncImp(tit + (v.TIPO_COMP === 'PRESUPUESTO' ? ' · NO VÁLIDO COMO FACTURA' : ''), v.NRO_COMP, fmtD(v.FECHA)) +
       (an ? '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:6px 10px;margin:6px 0;text-align:center">ANULADA · ' + vEsc(v.MOTIVO_ANULACION || '') + '</div>' : '') +
       '<div class="dat"><div><b>Cliente</b>' + vEsc(v.CLIENTE) + '</div><div><b>CUIT / DNI</b>' + vEsc(v.CUIT || '—') + '</div><div><b>Fecha</b>' + fmtD(v.FECHA) + '</div><div><b>Entrega</b>' + vEsc(v.TIPO_ENTREGA || '—') + '</div></div>' +
       (v.ORIGEN ? '<div class="nota">Sobre el comprobante ' + vEsc(v.ORIGEN) + '</div>' : '') +
@@ -6786,7 +6790,7 @@ function vrFacturar() {
     '<div class="mb2"><div class="fg"><label class="fl">Cliente</label><select class="fs" id="vr-cli" onchange="vrPend()" style="font-size:16px">' + vrCliOpts(VR_.cli) + '</select></div>' +
     '<div class="tdim" style="font-size:13px;margin:6px 0 10px">Se listan los remitos que todavía no están en una factura: los de producción (se factura el servicio de cada cubierta terminada; las devueltas sin trabajo no se cobran) y los remitos de venta.</div>' +
     '<div id="vr-pend"></div></div>' +
-    '<div class="mf"><select class="fs" id="vr-tipo" style="max-width:170px"><option value="FACTURA">Factura</option><option value="PRESUPUESTO">Presupuesto</option></select>' +
+    '<div class="mf"><select class="fs" id="vr-tipo" style="max-width:170px"><option value="FACTURA">Factura</option><option value="PRESUPUESTO">Venta X (sin factura)</option></select>' +
     '<button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="vr-ok" onclick="vrArmar()" disabled><i class="fas fa-check"></i> Armar la factura</button></div>', 'md-lg');
   if (VR_.cli) vrPend();
 }
@@ -6829,6 +6833,194 @@ async function vrArmar() {
     vbAbrir(r.ID_BOR);
   } catch (e) { toast(e.message || e, 'r2'); b.disabled = false; }
 }
+
+// ═════════ PRESUPUESTOS PARA EL CLIENTE (10/12/2026) ═════════
+// Solo un papel para mandar al cliente: NO mueven stock, NO van a la cuenta corriente, NO van a ARCA ni al IVA.
+// Si el cliente acepta: «Pasar a venta» arma la Factura o la Venta X (sin factura) en carga; recién al confirmar esa venta impacta.
+var VP_ = { f: { desde: '', hasta: '', q: '', est: 'TODOS' }, pag: 0, lista: null, ed: null };
+var VP_POR_PAG = 20;
+var VP_EST_TXT = { EMITIDO: 'Vigente', VENCIDO: 'Vencido', ACEPTADO: 'Pasado a venta', ANULADO: 'Anulado' };
+function vbComp(b) { return b && b.TIPO_COMP === 'PRESUPUESTO' ? 'Venta X (sin factura)' : ((b && (b.COMPROBANTE || b.TIPO_COMP)) || ''); }
+async function vpPagina() {
+  var el = $id('page-ventas'); if (!el) return;
+  var F = VP_.f;
+  el.innerHTML =
+    '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-file-signature" style="color:var(--accent)"></i> Presupuestos</div>' +
+    '<div class="page-sub">SOLO PARA MANDAR AL CLIENTE · NO MUEVEN STOCK NI CUENTA CORRIENTE</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="vbLista()"><i class="fas fa-arrow-left"></i> Ventas</button>' +
+    '<button class="btn btn-p" onclick="vpNuevo()"><i class="fas fa-plus"></i> Nuevo presupuesto</button></div></div>' +
+    '<div class="content"><div class="al al-b mb3" style="font-size:13px"><b>Un presupuesto no es una venta.</b> No descuenta stock, no suma a la cuenta corriente del cliente y no va a ARCA. ' +
+    'Si el cliente acepta, tocá <b>Pasar a venta</b> (<i class="fas fa-cart-arrow-down"></i>): se arma la Factura o la Venta X (sin factura) con los mismos renglones y precios, y recién al confirmar esa venta se mueve el stock y la cuenta corriente.</div>' +
+    '<div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="vp-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="vpSet(\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="vp-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="vpSet(\'hasta\',this.value)"></div>' +
+    '<div style="flex:1;min-width:220px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="vp-q" class="fi" style="width:100%" placeholder="Cliente, N° de presupuesto o producto" value="' + vEsc(F.q) + '" oninput="vpSet(\'q\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select id="vp-est" class="fs" onchange="vpSet(\'est\',this.value)">' +
+      [['TODOS', 'Todos'], ['EMITIDO', 'Vigentes'], ['VENCIDO', 'Vencidos'], ['ACEPTADO', 'Pasados a venta'], ['ANULADO', 'Anulados']].map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><button class="btn btn-s" onclick="vpLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="vp-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead><tr><th>Fecha</th><th>N°</th><th>Cliente</th><th class="tr">Total</th><th>Válido hasta</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="vp-body"><tr><td colspan="7" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="vp-nav2" style="padding:6px 12px"></div></div></div>';
+  try {
+    var r = await gsRun('gsVP_Lista');
+    if (!r || !r.ok) { $id('vp-body').innerHTML = '<tr><td colspan="7"><div class="al al-r">' + vEsc((r && r.error) || 'No se pudieron leer los presupuestos') + '</div></td></tr>'; return; }
+    VP_.lista = r.PRESUP; vpTabla();
+  } catch (e) { $id('vp-body').innerHTML = '<tr><td colspan="7"><div class="al al-r">' + vEsc(e.message || e) + '</div></td></tr>'; }
+}
+function vpSet(k, v) { VP_.f[k] = v; VP_.pag = 0; vpTabla(); }
+function vpLimpiar() { VP_.f = { desde: '', hasta: '', q: '', est: 'TODOS' }; VP_.pag = 0; vpPagina(); }
+function vpPag(d) { VP_.pag += d; vpTabla(); }
+function vpBuscar(id) { return (VP_.lista || []).filter(function(p) { return String(p.ID_VP) === String(id); })[0]; }
+function vpTabla() {
+  var tb = $id('vp-body'); if (!tb || !VP_.lista) return;
+  var F = VP_.f, q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  var fil = VP_.lista.filter(function(p) {
+    if (d0 && p.FECHA < d0) return false; if (d1 && p.FECHA > d1) return false;
+    if (F.est !== 'TODOS' && p.ESTADO !== F.est) return false;
+    return !q || (p.NRO + ' ' + p.CLIENTE + ' ' + p.LINEAS.map(function(l) { return l.NOMBRE; }).join(' ')).toLowerCase().indexOf(q) !== -1;
+  });
+  var pags = Math.max(1, Math.ceil(fil.length / VP_POR_PAG)); if (VP_.pag > pags - 1) VP_.pag = pags - 1; if (VP_.pag < 0) VP_.pag = 0;
+  var pg = fil.slice(VP_.pag * VP_POR_PAG, (VP_.pag + 1) * VP_POR_PAG);
+  tb.innerHTML = !pg.length ? '<tr><td colspan="7" class="tc tdim" style="padding:16px">' + (VP_.lista.length ? 'No hay presupuestos con esos filtros.' : 'Todavía no hay presupuestos. Tocá «Nuevo presupuesto».') + '</td></tr>' :
+    pg.map(function(p) {
+      var vivo = p.ESTADO === 'EMITIDO' || p.ESTADO === 'VENCIDO', col = { EMITIDO: 'b-green', VENCIDO: 'b-yellow', ACEPTADO: 'b-blue', ANULADO: 'b-red' }[p.ESTADO] || '';
+      return '<tr' + (p.ESTADO === 'ANULADO' ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(p.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + vEsc(p.NRO) + '</b></td>' +
+        '<td style="font-size:12px">' + vEsc(p.CLIENTE) + '</td><td class="mono tr" style="font-weight:700">' + fmt(p.TOTAL) + '</td><td class="mono" style="font-size:12px">' + fmtD(p.VENCE) + '</td>' +
+        '<td><span class="badge ' + col + '" style="font-size:10px">' + (VP_EST_TXT[p.ESTADO] || p.ESTADO) + '</span></td>' +
+        '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver" onclick="vpVer(' + p.ID_VP + ')"><i class="fas fa-eye"></i></button> ' +
+        '<button class="btn btn-xs btn-s" title="Imprimir o guardar en PDF para mandar" onclick="vpImprimir(' + p.ID_VP + ')"><i class="fas fa-print"></i></button> ' +
+        '<button class="btn btn-xs btn-s" title="Copiar en un presupuesto nuevo (para cambiar algo)" onclick="vpCopiar(' + p.ID_VP + ')"><i class="fas fa-copy"></i></button>' +
+        (vivo ? ' <button class="btn btn-xs btn-g" title="El cliente aceptó: pasar a venta" onclick="vpPasarPedir(' + p.ID_VP + ')"><i class="fas fa-cart-arrow-down"></i></button>' +
+          ' <button class="btn btn-xs btn-d" title="Anular" onclick="vpAnular(' + p.ID_VP + ')"><i class="fas fa-ban"></i></button>' : '') + '</td></tr>';
+    }).join('');
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + ' presupuesto' + (fil.length === 1 ? '' : 's') + ' · página ' + (VP_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (VP_.pag <= 0 ? ' disabled' : '') + ' onclick="vpPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (VP_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="vpPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('vp-nav1').innerHTML = nav; $id('vp-nav2').innerHTML = nav;
+}
+// ── Armar un presupuesto nuevo ──
+function vpLinCalc(l) { var nu = Math.round(l.NETO * (1 - l.DTO / 100) * 100) / 100, iu = Math.round(nu * l.IVA / 100 * 100) / 100; return { nu: nu, sub: Math.round((nu + iu) * l.CANT * 100) / 100, base: Math.round(nu * l.CANT * 100) / 100 }; }
+function vpTot(ls) { var porAl = {}; ls.forEach(function(l) { porAl[l.IVA] = (porAl[l.IVA] || 0) + vpLinCalc(l).base; }); var tn = 0, ti = 0; Object.keys(porAl).forEach(function(k) { var b = Math.round(porAl[k] * 100) / 100; tn += b; ti += Math.round(b * Number(k) / 100 * 100) / 100; }); tn = Math.round(tn * 100) / 100; ti = Math.round(ti * 100) / 100; return { neto: tn, iva: ti, total: Math.round((tn + ti) * 100) / 100 }; }
+function vpNuevo(base) {
+  VP_.ed = { ID_CLIENTE: base ? base.ID_CLIENTE : '', VALIDEZ: base ? base.VALIDEZ_DIAS : 15, OBS: base ? base.OBS : '', LINEAS: base ? base.LINEAS.map(function(l) { return { TIPO: l.TIPO, ID_ARTICULO: l.ID_ARTICULO, NOMBRE: l.NOMBRE, CANT: l.CANT, NETO: l.NETO, DTO: l.DTO, IVA: l.IVA }; }) : [] };
+  var arts = (_VTA.ARTICULOS || []).filter(function(a) { return a.NOMBRE; });
+  showModal('<div class="mh"><span class="mt"><i class="fas fa-file-signature" style="color:var(--accent)"></i> Nuevo presupuesto' + (base ? ' (copia de ' + vEsc(base.NRO) + ')' : '') + '</span><button class="mc" onclick="closeModal()">×</button></div>' +
+    '<div class="mb2"><div class="al al-b mb3" style="font-size:12px">Solo para mandar al cliente: <b>no mueve stock ni cuenta corriente</b>.</div>' +
+    '<div class="fr" style="gap:8px;flex-wrap:wrap"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Cliente *</label><select class="fs" id="vp-cli">' + vrCliOpts(VP_.ed.ID_CLIENTE) + '</select></div>' +
+    '<div class="fg" style="width:150px"><label class="fl">Fecha *</label><input class="fi" id="vp-fecha" type="date" value="' + vbHoy(0) + '"></div>' +
+    '<div class="fg" style="width:130px"><label class="fl">Válido por (días) *</label><input class="fi" id="vp-val" type="number" min="1" max="365" step="1" value="' + VP_.ed.VALIDEZ + '"></div></div>' +
+    '<div class="sec-div">AGREGAR UN PRODUCTO</div>' +
+    '<div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Código o nombre del producto</label><input class="fi" id="vp-art" list="vp-arts" placeholder="Ej.: 295/80R22.5 o el código" onchange="vpArtElegido()"></div>' +
+    '<div class="fg" style="width:80px"><label class="fl">Cantidad</label><input class="fi" id="vp-cant" type="number" min="1" step="1" value="1"></div>' +
+    '<div class="fg" style="width:130px"><label class="fl">Precio neto c/u</label><input class="fi" id="vp-neto" type="number" min="0" step="0.01" placeholder="de la lista"></div>' +
+    '<div class="fg" style="width:80px"><label class="fl">Desc. %</label><input class="fi" id="vp-dto" type="number" min="0" max="99" step="0.01" value="0"></div>' +
+    '<button class="btn btn-s" onclick="vpAgregarArt()"><i class="fas fa-plus"></i> Agregar</button></div>' +
+    '<datalist id="vp-arts">' + arts.slice(0, 4000).map(function(a) { return '<option value="' + vEsc(a.CODIGO || a.ID) + ' — ' + vEsc(a.NOMBRE) + '"></option>'; }).join('') + '</datalist>' +
+    '<details class="mt2"><summary style="cursor:pointer;font-size:13px">Agregar un servicio u otro concepto que no está en la lista</summary>' +
+    '<div class="fr" style="align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px"><div class="fg" style="flex:3;min-width:220px"><label class="fl">Descripción</label><input class="fi" id="vp-srv"></div>' +
+    '<div class="fg" style="width:80px"><label class="fl">Cantidad</label><input class="fi" id="vp-scant" type="number" min="0.01" step="0.01" value="1"></div>' +
+    '<div class="fg" style="width:130px"><label class="fl">Precio neto c/u</label><input class="fi" id="vp-sneto" type="number" min="0" step="0.01"></div>' +
+    '<div class="fg" style="width:90px"><label class="fl">IVA %</label><select class="fs" id="vp-siva"><option>21</option><option>10.5</option><option>27</option><option>0</option></select></div>' +
+    '<button class="btn btn-s" onclick="vpAgregarSrv()"><i class="fas fa-plus"></i> Agregar</button></div></details>' +
+    '<div id="vp-lin" style="margin-top:10px"></div>' +
+    '<div class="fg mt2"><label class="fl">Observaciones (salen en el presupuesto)</label><input class="fi" id="vp-obs" value="' + vEsc(VP_.ed.OBS || '') + '" placeholder="Ej.: forma de pago, plazo de entrega"></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="vp-ok" onclick="vpGrabar()"><i class="fas fa-check"></i> Grabar presupuesto</button></div>', 'md-lg');
+  vpPintarLin();
+}
+function vpArtDe(txt) { var c = String(txt || '').split(' — ')[0].trim().toUpperCase(); return (_VTA.ARTICULOS || []).filter(function(a) { return String(a.CODIGO || '').toUpperCase() === c || String(a.ID) === c; })[0] || null; }
+function vpArtElegido() { var a = vpArtDe($v('vp-art')); if (a && $id('vp-neto')) $id('vp-neto').value = a.PRECIO_SIN ? a.PRECIO_SIN : ''; }
+function vpAgregarArt() {
+  var a = vpArtDe($v('vp-art')); if (!a) { toast('Elegí un producto de la lista', 'r2'); return; }
+  var cant = parseFloat($v('vp-cant')) || 0, neto = parseFloat($v('vp-neto')), dto = parseFloat($v('vp-dto')) || 0;
+  if (!(cant > 0) || Math.abs(cant - Math.round(cant)) > 0.000001) { toast('La cantidad tiene que ser un número entero', 'r2'); return; }
+  if (!(neto > 0)) { toast(a.NOMBRE + ' no tiene precio en la lista: escribí el precio neto', 'r2'); return; }
+  if (dto < 0 || dto >= 100) { toast('Descuento no válido', 'r2'); return; }
+  VP_.ed.LINEAS.push({ TIPO: 'ARTICULO', ID_ARTICULO: a.ID, NOMBRE: a.NOMBRE, CANT: cant, NETO: Math.round(neto * 100) / 100, DTO: dto, IVA: Number(a.IVA) || 21 });
+  $id('vp-art').value = ''; $id('vp-neto').value = ''; $id('vp-cant').value = 1; $id('vp-dto').value = 0; vpPintarLin();
+}
+function vpAgregarSrv() {
+  var n = ($v('vp-srv') || '').trim(), cant = parseFloat($v('vp-scant')) || 0, neto = parseFloat($v('vp-sneto'));
+  if (n.length < 2) { toast('Escribí la descripción', 'r2'); return; } if (!(cant > 0)) { toast('Cantidad no válida', 'r2'); return; } if (!(neto > 0)) { toast('Escribí el precio neto', 'r2'); return; }
+  VP_.ed.LINEAS.push({ TIPO: 'SERVICIO', ID_ARTICULO: '', NOMBRE: n, CANT: cant, NETO: Math.round(neto * 100) / 100, DTO: 0, IVA: Number($v('vp-siva')) });
+  $id('vp-srv').value = ''; $id('vp-sneto').value = ''; $id('vp-scant').value = 1; vpPintarLin();
+}
+function vpQuitar(i) { VP_.ed.LINEAS.splice(i, 1); vpPintarLin(); }
+function vpPintarLin() {
+  var el = $id('vp-lin'); if (!el) return; var ls = VP_.ed.LINEAS;
+  if (!ls.length) { el.innerHTML = '<div class="tdim tc" style="padding:10px;font-size:13px">Todavía no hay renglones.</div>'; return; }
+  var t = vpTot(ls);
+  el.innerHTML = '<div class="tw"><table><thead><tr><th>Detalle</th><th class="tr">Cant.</th><th class="tr">Neto c/u</th><th class="tr">Desc.</th><th class="tr">IVA</th><th class="tr">Subtotal</th><th></th></tr></thead><tbody>' +
+    ls.map(function(l, i) { return '<tr><td style="font-size:12px">' + vEsc(l.NOMBRE) + '</td><td class="mono tr">' + l.CANT + '</td><td class="mono tr">' + fmt(l.NETO) + '</td><td class="mono tr">' + (l.DTO ? l.DTO + '%' : '') + '</td><td class="mono tr">' + l.IVA + '%</td><td class="mono tr">' + fmt(vpLinCalc(l).sub) + '</td><td><button class="btn btn-xs btn-s" title="Quitar" onclick="vpQuitar(' + i + ')">×</button></td></tr>'; }).join('') +
+    '</tbody></table></div><div class="tr mono" style="margin-top:6px;font-size:13px">Neto ' + fmt(t.neto) + ' · IVA ' + fmt(t.iva) + ' · <b style="font-size:16px">Total ' + fmt(t.total) + '</b></div>';
+}
+async function vpGrabar() {
+  var e = VP_.ed, cli = $v('vp-cli'), val = parseInt($v('vp-val'), 10);
+  if (!cli) { toast('Elegí el cliente', 'r2'); return; } if (!e.LINEAS.length) { toast('Agregá al menos un renglón', 'r2'); return; } if (!(val >= 1 && val <= 365)) { toast('La validez tiene que ser de 1 a 365 días', 'r2'); return; }
+  var b = $id('vp-ok'); b.disabled = true;
+  try {
+    var r = await gsRun('gsVP_Grabar', { ID_CLIENTE: cli, FECHA: $v('vp-fecha'), VALIDEZ_DIAS: val, OBS: $v('vp-obs'), LINEAS: e.LINEAS });
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo grabar', 'r2'); b.disabled = false; return; }
+    closeModal(); toast('Presupuesto ' + r.NRO + ' grabado ✓ · ' + fmt(r.TOTAL) + ' · no movió stock ni cuenta corriente', 'g');
+    await vpPagina(); vpImprimir(r.ID_VP);
+  } catch (x) { toast(x.message || x, 'r2'); b.disabled = false; }
+}
+function vpCopiar(id) { var p = vpBuscar(id); if (p) vpNuevo(p); }
+// ── Ver / imprimir ──
+function vpVer(id) {
+  var p = vpBuscar(id); if (!p) return;
+  showModal('<div class="mh"><span class="mt">Presupuesto ' + vEsc(p.NRO) + ' · ' + (VP_EST_TXT[p.ESTADO] || p.ESTADO) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    '<div class="fr mb3"><div><span class="tdim" style="font-size:11px">FECHA</span><div class="mono" style="font-weight:700">' + fmtD(p.FECHA) + '</div></div><div><span class="tdim" style="font-size:11px">VÁLIDO HASTA</span><div class="mono">' + fmtD(p.VENCE) + '</div></div>' +
+    '<div><span class="tdim" style="font-size:11px">CLIENTE</span><div style="font-weight:700">' + vEsc(p.CLIENTE) + '</div></div><div><span class="tdim" style="font-size:11px">HIZO</span><div>' + vEsc(p.USUARIO || '—') + '</div></div></div>' +
+    '<div class="tw"><table><thead><tr><th>Detalle</th><th class="tr">Cant.</th><th class="tr">Neto c/u</th><th class="tr">Desc.</th><th class="tr">IVA</th><th class="tr">Subtotal</th></tr></thead><tbody>' +
+    p.LINEAS.map(function(l) { return '<tr><td style="font-size:12px">' + vEsc(l.NOMBRE) + '</td><td class="mono tr">' + l.CANT + '</td><td class="mono tr">' + fmt(l.NETO) + '</td><td class="mono tr">' + (l.DTO ? l.DTO + '%' : '') + '</td><td class="mono tr">' + l.IVA + '%</td><td class="mono tr">' + fmt(l.SUBTOTAL) + '</td></tr>'; }).join('') +
+    '</tbody></table></div><div class="tr mono" style="margin-top:6px">Neto ' + fmt(p.NETO) + ' · IVA ' + fmt(p.IVA) + ' · <b>Total ' + fmt(p.TOTAL) + '</b></div>' +
+    (p.OBS ? '<div class="tdim mt2" style="font-size:12px">' + vEsc(p.OBS) + '</div>' : '') +
+    (p.ESTADO === 'ACEPTADO' ? '<div class="al al-g mt2">Pasado a venta (venta en carga #' + vEsc(p.ID_BOR_VENTA) + ').</div>' : '') +
+    (p.ESTADO === 'ANULADO' ? '<div class="al al-r mt2">Anulado: ' + vEsc(p.MOTIVO_ANULACION) + '</div>' : '') +
+    '</div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button><button class="btn btn-p" onclick="closeModal();vpImprimir(' + p.ID_VP + ')"><i class="fas fa-print"></i> Imprimir / PDF</button></div>', 'md-lg');
+}
+function vpImprimir(id) {
+  var p = vpBuscar(id); if (!p) return;
+  var h = pcEncImp('PRESUPUESTO', p.NRO, fmtD(p.FECHA)) +
+    (p.ESTADO === 'ANULADO' ? '<div style="border:2px solid #b91c1c;color:#b91c1c;font-weight:800;padding:6px 10px;margin:6px 0;text-align:center">ANULADO</div>' : '') +
+    '<div class="dat"><div><b>Cliente</b>' + vEsc(p.CLIENTE) + '</div><div><b>CUIT / DNI</b>' + vEsc(p.CUIT || '—') + '</div><div><b>Fecha</b>' + fmtD(p.FECHA) + '</div><div><b>Válido hasta</b>' + fmtD(p.VENCE) + '</div></div>' +
+    '<table><thead><tr><th>Detalle</th><th class="n">Cant.</th><th class="n">P. unit. neto</th><th class="n">Desc.</th><th class="n">IVA</th><th class="n">Subtotal</th></tr></thead><tbody>' +
+    p.LINEAS.map(function(l) { return '<tr><td>' + vEsc(l.NOMBRE) + '</td><td class="n">' + l.CANT + '</td><td class="n">' + fmt(l.NETO) + '</td><td class="n">' + (l.DTO ? l.DTO + '%' : '') + '</td><td class="n">' + l.IVA + '%</td><td class="n">' + fmt(l.SUBTOTAL) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td colspan="5"><b>Neto</b></td><td class="n"><b>' + fmt(p.NETO) + '</b></td></tr><tr class="tot"><td colspan="5"><b>IVA</b></td><td class="n"><b>' + fmt(p.IVA) + '</b></td></tr>' +
+    '<tr class="tot"><td colspan="5"><b>TOTAL</b></td><td class="n"><b>' + fmt(p.TOTAL) + '</b></td></tr></tbody></table>' +
+    (p.OBS ? '<div style="margin-top:8px;font-size:12px"><b>Observaciones:</b> ' + vEsc(p.OBS) + '</div>' : '') +
+    '<div style="margin-top:10px;font-size:11px">Presupuesto válido hasta el ' + fmtD(p.VENCE) + '. Los precios pueden cambiar después de esa fecha. Documento no válido como factura.</div>';
+  pcImprimir('Presupuesto ' + p.NRO + ' ' + p.CLIENTE, h, false, 0, true);
+}
+// ── Pasar a venta / anular ──
+function vpPasarPedir(id) {
+  var p = vpBuscar(id); if (!p) return;
+  showModal('<div class="mh"><span class="mt">Pasar a venta · ' + vEsc(p.NRO) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    (p.ESTADO === 'VENCIDO' ? '<div class="al al-w mb3">Este presupuesto venció el ' + fmtD(p.VENCE) + '. Revisá los precios en la venta antes de confirmarla.</div>' : '') +
+    '<div class="mb3" style="font-size:13px">Se arma una venta <b>en carga</b> para ' + vEsc(p.CLIENTE) + ' con los mismos renglones y precios (' + fmt(p.TOTAL) + '). La revisás y la confirmás en Ventas: <b>recién ahí</b> se descuenta el stock y va a la cuenta corriente.</div>' +
+    '<div class="fg"><label class="fl">¿Qué comprobante?</label><select class="fs" id="vp-tipo"><option value="FACTURA">Factura (A o B según el cliente)</option><option value="PRESUPUESTO">Venta X (sin factura)</option></select></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-g" id="vp-pok" onclick="vpPasar(' + p.ID_VP + ')"><i class="fas fa-cart-arrow-down"></i> Armar la venta</button></div>');
+}
+async function vpPasar(id) {
+  var b = $id('vp-pok'); if (b) b.disabled = true;
+  try {
+    var r = await gsRun('gsVP_PasarAVenta', id, $v('vp-tipo'), vbHoy(0));
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); if (b) b.disabled = false; return; }
+    closeModal(); toast(r.NRO + ' pasado a venta: revisala y confirmala', 'g');
+    if (typeof vbBorrarCache === 'function') vbBorrarCache();
+    vbAbrir(r.ID_BOR);
+  } catch (e) { toast(e.message || e, 'r2'); if (b) b.disabled = false; }
+}
+async function vpAnular(id) {
+  var p = vpBuscar(id); if (!p) return;
+  var m = await uiPedir('Motivo de la anulación del presupuesto ' + p.NRO + ':', { obligatorio: true }); if (m === null) return;
+  try {
+    var r = await gsRun('gsVP_Anular', id, m);
+    if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
+    toast('Presupuesto ' + r.NRO + ' anulado', 'g'); vpPagina();
+  } catch (e) { toast(e.message || e, 'r2'); }
+}
+
 // ── Remitos de venta (10/12/2026: pantalla con el formato estándar — arriba filtros y «+», abajo la grilla con las acciones de cada renglón) ──
 var VRL_ = { f: { desde: '', hasta: '', q: '', est: 'TODOS', ori: 'TODOS' }, pag: 0, lista: null };
 var VRL_POR_PAG = 20;
@@ -28087,7 +28279,7 @@ function docsRes() {
   });
   if ((!DC_.tipo || DC_.tipo === 'FAC') && DC_.vta && DC_.vta.VENTAS) {
     var cliN = {}; (DC_.vta.CLIENTES || []).forEach(function(c) { cliN[String(c.ID_CLIENTE)] = c; });
-    var txt = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', NC_A: 'Nota de crédito A', NC_B: 'Nota de crédito B', ND_A: 'Nota de débito A', ND_B: 'Nota de débito B', PRESUPUESTO: 'Presupuesto', NC_INTERNA: 'NC interna' };
+    var txt = { FACTURA_A: 'Factura A', FACTURA_B: 'Factura B', NC_A: 'Nota de crédito A', NC_B: 'Nota de crédito B', ND_A: 'Nota de débito A', ND_B: 'Nota de débito B', PRESUPUESTO: 'Venta X (sin factura)', NC_INTERNA: 'NC interna' };
     DC_.vta.VENTAS.forEach(function(v) {
       if (v.ESTADO === 'ANULADA') return;
       var c = cliN[String(v.CLIENTE)] || {}, nom = c.NOMBRE || String(v.CLIENTE);
