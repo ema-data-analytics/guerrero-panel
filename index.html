@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111633';
+var EMA_BUILD = '202612111635';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -4064,7 +4064,7 @@ function emaVersionNueva(cb) {
 // Texto de la versión: el número es la hora de publicación (UTC) → se muestra en hora de Argentina
 function emaVersionTxt(v) {
   v = String(v || EMA_BUILD); var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?$/.exec(v); if (!m) return '';
-  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - 3 * 3600000);
+  var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));   // 11/12/2026: el número de versión ya está en hora de Argentina (no se resta nada)
   var z = function(n) { return ('0' + n).slice(-2); };
   return z(d.getUTCDate()) + '/' + z(d.getUTCMonth() + 1) + ' ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes());
 }
