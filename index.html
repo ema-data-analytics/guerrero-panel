@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111418';
+var EMA_BUILD = '202612111425';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -7451,7 +7451,87 @@ var cartCompra = [];
 var _compraImpuestos = [];
 var _proveedoresCache = [];
 
+// ── COMPRAS (11/12/2026): pantalla con el formato estándar — arriba filtros y «+ Nueva compra», abajo la grilla con las acciones de cada renglón.
+// La carga de la factura se abre con «+ Nueva compra» (compNueva) y al confirmar vuelve a esta lista.
+var CMPL_ = { f: { desde: '', hasta: '', q: '', tipo: 'TODOS', est: 'TODOS', rec: 'TODOS' }, pag: 0, lista: null, pm: {} };
+var CMPL_POR_PAG = 20;
 async function renderCargaCompras() {
+  if (window._cmpAbrirForm) { window._cmpAbrirForm = false; return compNueva(); }
+  cartCompra = []; _compraImpuestos = [];
+  var el = $id('page-carga-compras'); if (!el) return;
+  var F = CMPL_.f;
+  var sel = function(id, k, ops) { return '<select id="' + id + '" class="fs" onchange="cmplSet(\'' + k + '\',this.value)">' + ops.map(function(o) { return '<option value="' + o[0] + '"' + (F[k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+  el.innerHTML =
+    '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-cart-plus" style="color:var(--accent)"></i> Compras</div>' +
+    '<div class="page-sub">FACTURAS Y NOTAS DE CRÉDITO DE PROVEEDORES · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="lppAbrir()"><i class="fas fa-list"></i> Listas de precios de proveedores</button>' +
+    '<button class="btn btn-p" onclick="compNueva()"><i class="fas fa-plus"></i> Nueva compra</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="cmpl-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="cmplSet(\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="cmpl-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="cmplSet(\'hasta\',this.value)"></div>' +
+    '<div style="flex:1;min-width:220px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="cmpl-q" class="fi" style="width:100%" placeholder="Proveedor o N° de comprobante" value="' + vEsc(F.q) + '" oninput="cmplSet(\'q\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Tipo</div>' + sel('cmpl-tipo', 'tipo', [['TODOS', 'Todos'], ['COMPRA', 'Facturas'], ['NC', 'Notas de crédito']]) + '</div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Pago</div>' + sel('cmpl-est', 'est', [['TODOS', 'Todos'], ['DEBE', 'Se debe (todo o una parte)'], ['PAGADO', 'Pagadas'], ['ANU', 'Anuladas']]) + '</div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mercadería</div>' + sel('cmpl-rec', 'rec', [['TODOS', 'Todas'], ['PEND', 'Falta el remito'], ['REC', 'Recibida']]) + '</div>' +
+    '<div><button class="btn btn-s" onclick="cmplLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="cmpl-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table style="font-size:12px"><thead><tr><th>Fecha</th><th>Comprobante</th><th>Proveedor</th><th>Tipo</th><th class="tr">Total</th><th>Pago</th><th>Mercadería</th><th>Acciones</th></tr></thead>' +
+    '<tbody id="cmpl-body"><tr><td colspan="8" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="cmpl-nav2" style="padding:6px 12px"></div></div></div>';
+  await cmplCargar();
+}
+async function cmplCargar() {
+  try {
+    var compras = await ADB.getAll('compras_enc'), provs = await ADB.getAll('proveedores');
+    window._compraHist = compras; if (provs && provs.length) _proveedoresCache = provs;
+    CMPL_.pm = {}; (provs || []).forEach(function(p) { CMPL_.pm[p.ID_PROVEEDOR] = p; });
+    CMPL_.lista = compras || []; cmplTabla();
+  } catch (e) { var tb = $id('cmpl-body'); if (tb) tb.innerHTML = '<tr><td colspan="8"><div class="al al-r">No se pudieron leer las compras: ' + vEsc(e.message || e) + '</div></td></tr>'; }
+}
+// Compatibilidad: anular, remitos y otras pantallas llaman a histCompras para refrescar
+function histCompras() { if ($id('cmpl-body')) return cmplCargar(); }
+function cmplSet(k, v) { CMPL_.f[k] = v; CMPL_.pag = 0; cmplTabla(); }
+function cmplLimpiar() { CMPL_.f = { desde: '', hasta: '', q: '', tipo: 'TODOS', est: 'TODOS', rec: 'TODOS' }; CMPL_.pag = 0; renderCargaCompras(); }
+function cmplPag(d) { CMPL_.pag += d; cmplTabla(); }
+function cmplNom(c) { var p = CMPL_.pm[c.ID_PROVEEDOR]; return p ? p.PROVEEDOR : String(c.ID_PROVEEDOR || '—'); }
+function cmplFiltrar() {
+  var F = CMPL_.f, q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  return (CMPL_.lista || []).filter(function(c) {
+    var f = +c.FECHA_COMPRA || 0; if (d0 && f < d0) return false; if (d1 && f > d1) return false;
+    var tipo = c.TIPO_COMP || 'COMPRA', an = c.ESTADO_COMPRA === 'ANULADA', rec = c.ESTADO_RECEPCION || '';
+    if (F.tipo === 'COMPRA' && tipo !== 'COMPRA') return false; if (F.tipo === 'NC' && tipo.indexOf('NC') !== 0) return false;
+    if (F.est === 'ANU' && !an) return false; if (F.est === 'PAGADO' && (an || c.ESTADO_PAGO !== 'PAGADO')) return false;
+    if (F.est === 'DEBE' && (an || tipo !== 'COMPRA' || c.ESTADO_PAGO === 'PAGADO')) return false;
+    if (F.rec === 'PEND' && (an || (rec !== 'PENDIENTE' && rec !== 'PARCIAL'))) return false; if (F.rec === 'REC' && rec !== 'RECIBIDO') return false;
+    if (!q) return true;
+    return (cmplNom(c) + ' ' + (c.NRO_FACTURA || '')).toLowerCase().indexOf(q) !== -1;
+  }).sort(function(a, b) { return (b.FECHA_COMPRA || 0) - (a.FECHA_COMPRA || 0); });
+}
+function cmplTabla() {
+  var tb = $id('cmpl-body'); if (!tb || !CMPL_.lista) return;
+  var fil = cmplFiltrar(), pags = Math.max(1, Math.ceil(fil.length / CMPL_POR_PAG));
+  if (CMPL_.pag > pags - 1) CMPL_.pag = pags - 1; if (CMPL_.pag < 0) CMPL_.pag = 0;
+  var pg = fil.slice(CMPL_.pag * CMPL_POR_PAG, (CMPL_.pag + 1) * CMPL_POR_PAG);
+  tb.innerHTML = !pg.length ? '<tr><td colspan="8" class="tc tdim" style="padding:16px">' + (CMPL_.lista.length ? 'No hay compras con esos filtros.' : 'Todavía no hay compras cargadas.') + '</td></tr>' : pg.map(function(c) {
+    var an = c.ESTADO_COMPRA === 'ANULADA', tipo = c.TIPO_COMP || 'COMPRA', nc = tipo.indexOf('NC') === 0, rec = c.ESTADO_RECEPCION || '', pendRec = !an && (rec === 'PENDIENTE' || rec === 'PARCIAL');
+    var pago = an ? '<span class="badge b-red" style="font-size:9px">Anulada</span>' : (nc ? '<span class="badge b-gray" style="font-size:9px">Nota de crédito</span>' : (c.ESTADO_PAGO === 'PAGADO' ? '<span class="badge b-green" style="font-size:9px">Pagada</span>' : (c.ESTADO_PAGO === 'PARCIAL' ? '<span class="badge b-orange" style="font-size:9px">Pagada en parte</span>' : '<span class="badge b-yellow" style="font-size:9px">Se debe</span>')));
+    var merc = rec === 'RECIBIDO' ? '<span class="badge b-green" style="font-size:9px">Recibida</span>' : (pendRec ? '<span class="badge b-orange" style="font-size:9px">' + (rec === 'PARCIAL' ? 'Llegó una parte' : 'Falta el remito') + '</span>' : '<span class="tdim" style="font-size:11px">—</span>');
+    var acc = '<button class="btn btn-xs btn-info" title="Ver el comprobante" onclick="verDetalleCompra(\'' + c.ID_COMPRA_ENC + '\')"><i class="fas fa-eye"></i></button> ' +
+      (pendRec && typeof stIngresarRemitoCompra === 'function' ? '<button class="btn btn-xs btn-p" title="Cargar el remito (la mercadería entra al stock)" onclick="stIngresarRemitoCompra(\'' + c.ID_COMPRA_ENC + '\')"><i class="fas fa-truck"></i> Remito</button> ' : '') +
+      (an ? '' : '<button class="btn btn-xs btn-d" title="Anular (vuelve todo atrás: stock, cuenta corriente y caja)" onclick="compraAnular(\'' + c.ID_COMPRA_ENC + '\',this)"><i class="fas fa-ban"></i></button>');
+    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(c.FECHA_COMPRA) + '</td><td class="mono" style="font-size:12px"><b>' + vEsc(c.NRO_FACTURA || '—') + '</b></td>' +
+      '<td style="font-size:12px">' + vEsc(cmplNom(c)) + '</td><td><span class="badge ' + (nc ? 'b-orange' : 'b-red') + '" style="font-size:9px">' + (nc ? 'Nota de crédito' : 'Factura') + '</span>' + (c.TIPO_CARGA ? '<div class="tdim" style="font-size:9px">' + vEsc(COMP_TIPO_TXT[c.TIPO_CARGA] || c.TIPO_CARGA) + '</div>' : '') + '</td>' +
+      '<td class="mono tr ' + (nc ? 'tgreen' : 'tred') + '" style="font-weight:700">' + (nc ? '−' : '') + fmt(c.TOTAL_COMPRA || 0) + '</td><td>' + pago + '</td><td>' + merc + '</td>' +
+      '<td style="white-space:nowrap">' + acc + '</td></tr>';
+  }).join('');
+  var tot = fil.reduce(function(s, c) { if (c.ESTADO_COMPRA === 'ANULADA') return s; var v = +c.TOTAL_COMPRA || 0; return s + ((c.TIPO_COMP || 'COMPRA').indexOf('NC') === 0 ? -v : v); }, 0);
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + ' comprobante' + (fil.length === 1 ? '' : 's') + ' · total (sin anuladas, NC restadas) <b>' + fmt(tot) + '</b> · página ' + (CMPL_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (CMPL_.pag <= 0 ? ' disabled' : '') + ' onclick="cmplPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (CMPL_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="cmplPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('cmpl-nav1').innerHTML = nav; $id('cmpl-nav2').innerHTML = nav;
+}
+
+async function compNueva() {
   cartCompra = []; _compraImpuestos = [];
   var el = $id('page-carga-compras');
   if (!el) return;
@@ -7478,11 +7558,11 @@ async function renderCargaCompras() {
   var cajaOpts=cajas.filter(function(c){var e=String(c.ESTADO||'').toUpperCase();return e!=='INACTIVA'&&e!=='ANULADA';}).map(function(c){return '<option value="'+c.ID_CAJA+'">'+c.CAJA_DESC+'</option>';}).join('');
 
   el.innerHTML =
-  '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-cart-plus" style="color:var(--accent)"></i> Compras</div>'+
+  '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-cart-plus" style="color:var(--accent)"></i> Nueva compra</div>'+
   '<div class="page-sub">FACTURAS Y NOTAS DE CRÉDITO DE PROVEEDORES · CON IVA DISCRIMINADO</div></div>'+
-  '<div><button class="btn btn-s" onclick="lppAbrir()"><i class="fas fa-list"></i> Listas de precios de proveedores</button></div></div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="renderCargaCompras()"><i class="fas fa-arrow-left"></i> Volver a compras</button><button class="btn btn-s" onclick="lppAbrir()"><i class="fas fa-list"></i> Listas de precios de proveedores</button></div></div>'+
   '<div class="al mb3" style="margin:0 16px;font-size:12px">El <b>costo</b> de cada insumo y artículo sale de la <b>lista vigente del proveedor</b>. La factura no lo cambia: si el precio de la factura es distinto, queda marcada la diferencia (P. Lista contra P. Factura).</div>'+
-  '<div class="content"><div class="g2">'+
+  '<div class="content"><div style="max-width:980px">'+
 
   // ── COLUMNA IZQUIERDA ──
   '<div>'+
@@ -7600,19 +7680,9 @@ async function renderCargaCompras() {
 
   '</div>'+ // fin columna izquierda
 
-  // ── COLUMNA DERECHA — HISTORIAL ──
-  '<div class="card"><div class="card-hd"><span class="card-title">Historial de Compras</span>'+
-  '<span class="badge b-red" id="comp-hist-cnt">...</span></div>'+
-  buildFiltroFechas('comp','histCompras()')+
-  '<div class="tw"><table id="tbl-compras" style="font-size:12px"><thead><tr>'+
-  '<th>Fecha</th><th>N° Comprobante</th><th>Proveedor</th><th>Tipo</th><th class="tr">Total</th><th>Estado</th><th>Recepción</th><th></th>'+
-  '</tr></thead><tbody id="comp-hist-body">'+
-  '<tr><td colspan="7" class="tc tdim" style="padding:16px"><i class="fas fa-sync-alt fa-spin"></i></td></tr>'+
-  '</tbody></table></div></div>'+
 
   '</div></div>';
 
-  setTimeout(function(){ histCompras(); }, 50);
 }
 
 // ── TIPO COMPROBANTE ────────────────────────────────────────
@@ -7942,47 +8012,7 @@ async function confirmarCompra() {
   finally { _compGrabando=false; if(btn) btn.disabled=false; }
 }
 
-// ── HISTORIAL ───────────────────────────────────────────────
-async function histCompras() {
-  var tbody=$id('comp-hist-body');
-  var cnt=$id('comp-hist-cnt');
-  if(!tbody) return;
-  var compras=await ADB.getAll('compras_enc');
-  window._compraHist=compras;
-  var provs=_proveedoresCache.length?_proveedoresCache:(await ADB.getAll('proveedores'));
-  var pm={}; provs.forEach(function(p){pm[p.ID_PROVEEDOR]=p;});
-  var desde=($id('flt-desde-comp')||{}).value||'';
-  var hasta=($id('flt-hasta-comp')||{}).value||'';
-  var buscar=($id('flt-buscar-comp')||{}).value||'';
-  var fil=fechaFiltrar(compras,'FECHA_COMPRA',desde,hasta);
-  if(buscar){var bq=buscar.toLowerCase();fil=fil.filter(function(c){var p=pm[c.ID_PROVEEDOR];return ((p?p.PROVEEDOR:'')+(c.NRO_FACTURA||'')).toLowerCase().indexOf(bq)!==-1;});}
-  fil=fil.sort(function(a,b){return (b.FECHA_COMPRA||0)-(a.FECHA_COMPRA||0);});
-  if(cnt) cnt.textContent=fil.length+' registros';
-  if(!fil.length){tbody.innerHTML='<tr><td colspan="8" class="tc tdim" style="padding:16px">Sin compras en el periodo.</td></tr>';return;}
-  tbody.innerHTML=fil.map(function(c){
-    var p=pm[c.ID_PROVEEDOR];
-    var nom=p?p.PROVEEDOR:(c.ID_PROVEEDOR||'—');
-    var anulado=c.ESTADO_COMPRA==='ANULADA';
-    var tipoComp=c.TIPO_COMP||'COMPRA';
-    var badgeTipo=tipoComp==='COMPRA'?'b-red':(tipoComp.indexOf('NC')===0?'b-orange':'b-gray');
-    var rec=c.ESTADO_RECEPCION||'';
-    var pendRec=!anulado&&(rec==='PENDIENTE'||rec==='PARCIAL');
-    return '<tr'+(anulado?' style="opacity:0.5;text-decoration:line-through"':'')+'>'+
-      '<td class="mono" style="font-size:12px">'+fmtD(c.FECHA_COMPRA)+'</td>'+
-      '<td class="mono" style="font-size:11px">'+(c.NRO_FACTURA||'—')+'</td>'+
-      '<td style="font-size:12px">'+nom+'</td>'+
-      '<td><span class="badge '+badgeTipo+'" style="font-size:9px">'+tipoComp+'</span>'+(c.TIPO_CARGA?'<div class="tdim" style="font-size:9px">'+(COMP_TIPO_TXT[c.TIPO_CARGA]||c.TIPO_CARGA)+'</div>':'')+'</td>'+
-      '<td class="mono tr tred" style="font-weight:700">'+fmt(c.TOTAL_COMPRA||0)+'</td>'+
-      '<td><span class="badge '+(anulado?'b-red':'b-green')+'" style="font-size:9px">'+(anulado?'ANULADA':(c.ESTADO_PAGO==='PAGADO'?'PAGADA':'ACTIVA'))+'</span></td>'+
-      '<td>'+(rec&&rec!=='N/A'?'<span class="badge '+(pendRec?'b-orange':'b-gray')+'" style="font-size:9px">'+rec+'</span>':'')+'</td>'+
-      '<td style="white-space:nowrap">'+
-      '<button class="btn btn-xs btn-info" onclick="verDetalleCompra(\''+c.ID_COMPRA_ENC+'\')" title="Ver detalle"><i class="fas fa-eye"></i></button> '+
-      (pendRec&&typeof stIngresarRemitoCompra==='function'?'<button class="btn btn-xs btn-p" onclick="stIngresarRemitoCompra(\''+c.ID_COMPRA_ENC+'\')" title="Cargar el remito (entra al stock)"><i class="fas fa-truck"></i> Remito</button> ':'')+
-      (anulado?'':'<button class="btn btn-xs btn-d" onclick="compraAnular(\''+c.ID_COMPRA_ENC+'\',this)" title="Anular"><i class="fas fa-ban"></i></button>')+
-      '</td></tr>';
-  }).join('');
-}
-
+// ── HISTORIAL: ahora es la lista estándar de arriba (renderCargaCompras / cmplTabla) ──
 async function verDetalleCompra(id) {
   try {
     var comp=await ADB.get('compras_enc',id);
@@ -11113,7 +11143,7 @@ async function stConfirmarRemitoCompra(idCompra, nDets) {
     if (typeof stRefreshPendientes==='function') stRefreshPendientes();
     if (typeof stRefreshRemitos==='function') stRefreshRemitos();
     if (typeof stRefreshCompPendientes==='function') stRefreshCompPendientes();
-    if ($id('comp-hist-body') && typeof histCompras==='function') histCompras();
+    if ($id('cmpl-body') && typeof histCompras==='function') histCompras();
   } catch(e) { toast('Error: '+e.message,'r2'); }
   finally { _stRecibiendo=false; if(b) b.disabled=false; }
 }
@@ -20181,7 +20211,7 @@ async function ocPdf(id) {
 async function ocFactura(id) {
   var r; try { r = await gsRun('gsOC_Ver', id); } catch (e) { toast(e.message, 'r2'); return; }
   if (!r || !r.ok) { toast((r && r.error) || 'No se pudo abrir', 'r2'); return; }
-  OC_.fac = r; navTo('carga-compras');
+  OC_.fac = r; window._cmpAbrirForm = true; navTo('carga-compras');
   for (var k = 0; k < 40 && !$id('ce-prov'); k++) await new Promise(function(res) { setTimeout(res, 250); });
   var s = $id('ce-prov'); if (!s) { toast('No se pudo abrir Compras', 'r2'); return; }
   s.value = String(r.OC.ID_PROVEEDOR); if (s.value !== String(r.OC.ID_PROVEEDOR)) toast('El proveedor no aparece en Compras: recargá la página (F5)', 'w');
