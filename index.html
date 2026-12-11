@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111443';
+var EMA_BUILD = '202612111555';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -10105,71 +10105,104 @@ function opProvNom(id) {
 }
 var OP_FORMA_TXT = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', CHEQUE_TERCERO: 'Cheque de tercero', CHEQUE_PROPIO: 'Cheque propio', SISTEMA_ANTERIOR: 'Pago del sistema anterior', SALDO_A_FAVOR: 'Saldo a favor del proveedor' };
 
+// 11/12/2026: pantalla con el formato estándar — arriba filtros y «+ Nueva orden de pago», abajo una grilla con las acciones de cada renglón.
+// «Mostrar» elige la lista: órdenes de pago hechas, facturas de proveedores por pagar o saldo a favor con proveedores.
+var OPL_ = { f: { ver: 'OPS', desde: '', hasta: '', q: '', est: 'TODOS' }, pag: 0 };
+var OPL_POR_PAG = 20;
 async function renderOrdenesPago() {
   var el = $id('page-ordenes-pago');
   if (!el) return;
   el.innerHTML = '<div class="content"><div class="tdim tc" style="padding:30px">Cargando…</div></div>';
   try { _OP = await gsRun('gsOP_Datos'); }
   catch (e) { el.innerHTML = '<div class="content"><div class="al al-r">No se pudieron cargar las órdenes de pago: ' + opEsc(e.message || e) + '</div></div>'; return; }
-  var pend = _OP.PENDIENTES || [], ops = _OP.OPS || [];
-  var activas = ops.filter(function(o) { return o.ESTADO !== 'ANULADO'; });
-  var deuda = pend.reduce(function(s, c) { return s + c.SALDO; }, 0);
-  var pagado = activas.reduce(function(s, o) { return s + o.TOTAL_OP; }, 0);
-  var provsDeuda = {}; pend.forEach(function(c) { provsDeuda[c.ID_PROVEEDOR] = 1; });
-  var favMap = _OP.FAVOR || {}, favTot = Object.keys(favMap).reduce(function(s, k) { return s + favMap[k]; }, 0);
-
+  var F = OPL_.f, fav = F.ver === 'FAVOR';
+  var estOpts = F.ver === 'PEND' ? [['TODOS', 'Todas'], ['PENDIENTE', 'Sin pagar nada'], ['PARCIAL', 'Pagadas en parte']] : (fav ? [['TODOS', 'Todos']] : [['TODOS', 'Todas'], ['OK', 'Vigentes'], ['ANULADO', 'Anuladas']]);
   el.innerHTML =
     '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-file-invoice-dollar" style="color:var(--accent)"></i> Órdenes de Pago</div>' +
-    '<div class="page-sub">PAGOS A PROVEEDORES</div></div>' +
-    '<button class="btn btn-p" onclick="opNueva()"><i class="fas fa-plus"></i> Nueva orden de pago</button></div>' +
-    '<div class="content">' +
-    '<div class="g3 mb4">' +
-    '<div class="stat" style="border-top:3px solid var(--danger)"><div class="stat-label">Deuda con proveedores</div><div class="stat-val sv-red">' + fmt(deuda) + '</div><div class="stat-sub">' + pend.length + ' factura' + (pend.length === 1 ? '' : 's') + ' por pagar</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--success)"><div class="stat-label">Total pagado</div><div class="stat-val sv-green">' + fmt(pagado) + '</div><div class="stat-sub">' + activas.length + (activas.length === 1 ? ' orden' : ' órdenes') + ' de pago</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--warn)"><div class="stat-label">Proveedores con deuda</div><div class="stat-val sv-warn">' + Object.keys(provsDeuda).length + '</div><div class="stat-sub">a pagar</div></div>' +
-    '</div>' +
-    (Object.keys(favMap).length ? '<div class="card mb4"><div class="card-hd"><span class="card-title">Saldo a favor con proveedores</span><span class="badge b-green">' + fmt(favTot) + '</span></div><div class="tw"><table><thead><tr><th>Proveedor</th><th class="tr">A favor de Vulcan</th></tr></thead><tbody>' +
-      Object.keys(favMap).sort(function(a, b) { return favMap[b] - favMap[a]; }).map(function(k) { return '<tr><td style="font-size:12px">' + opEsc(opProvNom(k)) + '</td><td class="mono tr tgreen" style="font-weight:700">' + fmt(favMap[k]) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><div class="tdim" style="font-size:11px;padding:6px 12px">Se usa como forma de pago «Saldo a favor del proveedor» en la próxima orden de pago.</div></div>' : '') +
-    '<div class="card mb4"><div class="card-hd"><span class="card-title">Facturas por pagar</span><span class="badge b-warn">' + pend.length + '</span></div>' +
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>N° factura</th><th>Proveedor</th><th class="tr">Total</th><th class="tr">Debe</th><th>Estado</th><th></th></tr></thead><tbody>' +
-    (pend.length === 0 ? '<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay facturas por pagar.</td></tr>' :
-      pend.map(function(c) {
-        return '<tr><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:11px">' + opEsc(c.NRO_FACTURA) + '</td>' +
-          '<td style="font-size:12px">' + opEsc(opProvNom(c.ID_PROVEEDOR)) + '</td><td class="mono tr">' + fmt(c.TOTAL) + '</td>' +
-          '<td class="mono tr tred" style="font-weight:700">' + fmt(c.SALDO) + '</td>' +
-          '<td><span class="badge ' + (c.ESTADO_PAGO === 'PARCIAL' ? 'b-warn' : 'b-red') + '" style="font-size:9px">' + opEsc(c.ESTADO_PAGO || 'PENDIENTE') + '</span></td>' +
-          '<td><button class="btn btn-xs btn-p" onclick="opNuevaDesde(\'' + c.ID_COMPRA_ENC + '\',\'' + c.ID_PROVEEDOR + '\')"><i class="fas fa-dollar-sign"></i> Pagar</button></td></tr>';
-      }).join('')) +
-    '</tbody></table></div></div>' +
-    '<div class="card"><div class="card-hd"><span class="card-title">Órdenes de pago</span><span class="badge b-blue" id="op-hist-cnt"></span></div>' +
-    buildFiltroFechas('op', 'opRefreshHist()') +
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>N° OP</th><th>Proveedor</th><th>Facturas</th><th>Forma de pago</th><th class="tr">Total</th><th>Estado</th><th></th></tr></thead>' +
-    '<tbody id="op-hist-body"></tbody></table></div></div>' +
-    '</div>';
-  opRefreshHist();
+    '<div class="page-sub">PAGOS A PROVEEDORES · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" onclick="opNueva()"><i class="fas fa-plus"></i> Nueva orden de pago</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mostrar</div><select id="opl-ver" class="fs" onchange="oplVer(this.value)">' +
+      [['OPS', 'Órdenes de pago hechas'], ['PEND', 'Facturas por pagar'], ['FAVOR', 'Saldo a favor con proveedores']].map(function(o) { return '<option value="' + o[0] + '"' + (F.ver === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    (fav ? '' : '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="opl-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="oplSet(\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="opl-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="oplSet(\'hasta\',this.value)"></div>') +
+    '<div style="flex:1;min-width:220px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="opl-q" class="fi" style="width:100%" placeholder="Proveedor, N° de orden o N° de factura" value="' + opEsc(F.q) + '" oninput="oplSet(\'q\',this.value)"></div>' +
+    (fav ? '' : '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select id="opl-est" class="fs" onchange="oplSet(\'est\',this.value)">' +
+      estOpts.map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>') +
+    '<div><button class="btn btn-s" onclick="oplLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="opl-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead id="opl-head"></thead><tbody id="opl-body"><tr><td colspan="8" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="opl-nav2" style="padding:6px 12px"></div>' +
+    (fav ? '<div class="tdim" style="font-size:11px;padding:6px 12px">El saldo a favor se usa como forma de pago «Saldo a favor del proveedor» en la próxima orden de pago.</div>' : '') + '</div></div>';
+  oplTabla();
 }
-
-function opRefreshHist() {
-  var tb = $id('op-hist-body'), cnt = $id('op-hist-cnt');
-  if (!tb || !_OP) return;
-  var desde = ($id('flt-desde-op') || {}).value || '', hasta = ($id('flt-hasta-op') || {}).value || '';
-  var q = (($id('flt-buscar-op') || {}).value || '').toLowerCase();
-  var fil = fechaFiltrar(_OP.OPS || [], 'FECHA', desde, hasta).filter(function(o) { return !q || (opProvNom(o.ID_PROVEEDOR) + ' ' + o.NRO_OP + ' ' + o.DET.map(function(d) { return d.NRO_COMP; }).join(' ')).toLowerCase().indexOf(q) !== -1; });
-  if (cnt) cnt.textContent = fil.length;
-  if (!fil.length) { tb.innerHTML = '<tr><td colspan="8" class="tc tdim" style="padding:16px">Sin órdenes de pago en esas fechas.</td></tr>'; return; }
-  tb.innerHTML = fil.map(function(o) {
-    var an = o.ESTADO === 'ANULADO';
-    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(o.FECHA) + '</td><td class="mono" style="font-size:11px">' + opEsc(o.NRO_OP) + '</td>' +
-      '<td style="font-size:12px">' + opEsc(opProvNom(o.ID_PROVEEDOR)) + '</td>' +
-      '<td style="font-size:11px">' + o.DET.map(function(d) { return opEsc(d.NRO_COMP); }).join(', ') + (o.A_CUENTA > 0 ? (o.DET.length ? ' + ' : '') + 'a cuenta ' + fmt(o.A_CUENTA) : '') + '</td>' +
-      '<td style="font-size:11px">' + o.FORMAS.map(function(f) { return OP_FORMA_TXT[f.FORMA] || f.FORMA; }).join(' + ') + '</td>' +
-      '<td class="mono tr" style="font-weight:700">' + fmt(o.TOTAL_OP) + '</td>' +
-      '<td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADA' : 'PAGADA') + '</span></td>' +
-      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="opVerDetalle(\'' + o.ID_OP + '\')" title="Ver"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" onclick="opImprimir(\'' + o.ID_OP + '\')" title="Imprimir o PDF"><i class="fas fa-print"></i></button>' +
-      (an ? '' : ' <button class="btn btn-xs btn-s" onclick="opReimpPedir(\'' + o.ID_OP + '\')" title="Corregir a qué facturas se aplica"><i class="fas fa-random"></i></button>') + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="opAnularPedir(\'' + o.ID_OP + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+function oplVer(v) { OPL_.f.ver = v; OPL_.f.est = 'TODOS'; OPL_.pag = 0; renderOrdenesPago(); }
+function oplSet(k, v) { OPL_.f[k] = v; OPL_.pag = 0; oplTabla(); }
+function oplLimpiar() { OPL_.f = { ver: OPL_.f.ver, desde: '', hasta: '', q: '', est: 'TODOS' }; OPL_.pag = 0; renderOrdenesPago(); }
+function oplPag(d) { OPL_.pag += d; oplTabla(); }
+function oplFiltrar() {
+  var F = OPL_.f, q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  var enFecha = function(f) { f = +f || 0; return !(d0 && f < d0) && !(d1 && f > d1); };
+  if (F.ver === 'FAVOR') {
+    var fm = _OP.FAVOR || {};
+    return Object.keys(fm).filter(function(k) { return !q || opProvNom(k).toLowerCase().indexOf(q) !== -1; }).map(function(k) { return { ID_PROVEEDOR: k, IMPORTE: fm[k] }; }).sort(function(a, b) { return b.IMPORTE - a.IMPORTE; });
+  }
+  if (F.ver === 'PEND') {
+    return (_OP.PENDIENTES || []).filter(function(c) {
+      if (!enFecha(c.FECHA)) return false;
+      if (F.est !== 'TODOS' && (c.ESTADO_PAGO || 'PENDIENTE') !== F.est) return false;
+      return !q || (opProvNom(c.ID_PROVEEDOR) + ' ' + (c.NRO_FACTURA || '')).toLowerCase().indexOf(q) !== -1;
+    }).sort(function(a, b) { return a.FECHA - b.FECHA; });
+  }
+  return (_OP.OPS || []).filter(function(o) {
+    if (!enFecha(o.FECHA)) return false;
+    var an = o.ESTADO === 'ANULADO'; if (F.est === 'OK' && an) return false; if (F.est === 'ANULADO' && !an) return false;
+    return !q || (opProvNom(o.ID_PROVEEDOR) + ' ' + o.NRO_OP + ' ' + (o.DET || []).map(function(d) { return d.NRO_COMP; }).join(' ')).toLowerCase().indexOf(q) !== -1;
+  }).sort(function(a, b) { return b.FECHA - a.FECHA; });
+}
+function oplTabla() {
+  var tb = $id('opl-body'), th = $id('opl-head'); if (!tb || !_OP) return;
+  var ver = OPL_.f.ver, fil = oplFiltrar(), pags = Math.max(1, Math.ceil(fil.length / OPL_POR_PAG));
+  if (OPL_.pag > pags - 1) OPL_.pag = pags - 1; if (OPL_.pag < 0) OPL_.pag = 0;
+  var pg = fil.slice(OPL_.pag * OPL_POR_PAG, (OPL_.pag + 1) * OPL_POR_PAG);
+  th.innerHTML = ver === 'PEND' ? '<tr><th>Fecha</th><th>Factura</th><th>Proveedor</th><th class="tr">Total</th><th class="tr">Debe</th><th>Estado</th><th>Acciones</th></tr>'
+    : ver === 'FAVOR' ? '<tr><th>Proveedor</th><th class="tr">A favor de Vulcan</th><th>Acciones</th></tr>'
+    : '<tr><th>Fecha</th><th>Orden de pago</th><th>Proveedor</th><th>Facturas que paga</th><th>Forma de pago</th><th class="tr">Total</th><th>Estado</th><th>Acciones</th></tr>';
+  var col = ver === 'PEND' ? 7 : ver === 'FAVOR' ? 3 : 8;
+  if (!pg.length) tb.innerHTML = '<tr><td colspan="' + col + '" class="tc tdim" style="padding:16px">' + (ver === 'PEND' ? 'No hay facturas por pagar con esos filtros.' : ver === 'FAVOR' ? 'No hay saldo a favor con proveedores.' : 'No hay órdenes de pago con esos filtros.') + '</td></tr>';
+  else if (ver === 'PEND') tb.innerHTML = pg.map(function(c) {
+    return '<tr><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + opEsc(c.NRO_FACTURA) + '</b></td>' +
+      '<td style="font-size:12px">' + opEsc(opProvNom(c.ID_PROVEEDOR)) + '</td><td class="mono tr">' + fmt(c.TOTAL) + '</td><td class="mono tr tred" style="font-weight:700">' + fmt(c.SALDO) + '</td>' +
+      '<td><span class="badge ' + (c.ESTADO_PAGO === 'PARCIAL' ? 'b-warn' : 'b-red') + '" style="font-size:9px">' + (c.ESTADO_PAGO === 'PARCIAL' ? 'Pagada en parte' : 'Sin pagar') + '</span></td>' +
+      '<td style="white-space:nowrap">' + (typeof verDetalleCompra === 'function' ? '<button class="btn btn-xs btn-info" title="Ver la factura" onclick="verDetalleCompra(\'' + c.ID_COMPRA_ENC + '\')"><i class="fas fa-eye"></i></button> ' : '') +
+      '<button class="btn btn-xs btn-p" title="Pagar esta factura" onclick="opNuevaDesde(\'' + c.ID_COMPRA_ENC + '\',\'' + c.ID_PROVEEDOR + '\')"><i class="fas fa-dollar-sign"></i> Pagar</button></td></tr>';
   }).join('');
+  else if (ver === 'FAVOR') tb.innerHTML = pg.map(function(x) {
+    return '<tr><td style="font-size:12px">' + opEsc(opProvNom(x.ID_PROVEEDOR)) + '</td><td class="mono tr tgreen" style="font-weight:700">' + fmt(x.IMPORTE) + '</td>' +
+      '<td><button class="btn btn-xs btn-p" title="Hacer una orden de pago a este proveedor" onclick="opNuevaDesde(null,\'' + x.ID_PROVEEDOR + '\')"><i class="fas fa-plus"></i> Orden de pago</button></td></tr>';
+  }).join('');
+  else tb.innerHTML = pg.map(function(o) {
+    var an = o.ESTADO === 'ANULADO', dets = (o.DET || []).map(function(d) { return opEsc(d.NRO_COMP); });
+    var comp = (dets.length ? dets.slice(0, 3).join('<br>') + (dets.length > 3 ? '<div class="tdim" style="font-size:11px">y ' + (dets.length - 3) + ' más</div>' : '') : '') + (o.A_CUENTA > 0 ? '<div class="tdim" style="font-size:11px">a cuenta ' + fmt(o.A_CUENTA) + '</div>' : '');
+    var acc = '<button class="btn btn-xs btn-info" title="Ver la orden de pago" onclick="opVerDetalle(\'' + o.ID_OP + '\')"><i class="fas fa-eye"></i></button> ' +
+      '<button class="btn btn-xs btn-s" title="Imprimir o PDF" onclick="opImprimir(\'' + o.ID_OP + '\')"><i class="fas fa-print"></i></button>' +
+      (an ? '' : ' <button class="btn btn-xs btn-s" title="Corregir a qué facturas se aplica" onclick="opReimpPedir(\'' + o.ID_OP + '\')"><i class="fas fa-random"></i></button>') +
+      (an ? '' : ' <button class="btn btn-xs btn-d" title="Anular (vuelve todo atrás: la plata vuelve a la caja y las facturas quedan otra vez por pagar)" onclick="opAnularPedir(\'' + o.ID_OP + '\')"><i class="fas fa-ban"></i></button>');
+    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(o.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + opEsc(o.NRO_OP) + '</b></td>' +
+      '<td style="font-size:12px">' + opEsc(opProvNom(o.ID_PROVEEDOR)) + '</td><td style="font-size:11px">' + (comp || '<span class="tdim">—</span>') + '</td>' +
+      '<td style="font-size:11px">' + (o.FORMAS || []).map(function(f) { return opEsc(OP_FORMA_TXT[f.FORMA] || f.FORMA); }).join(' + ') + '</td>' +
+      '<td class="mono tr" style="font-weight:700">' + fmt(o.TOTAL_OP) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulada' : 'Vigente') + '</span></td>' +
+      '<td style="white-space:nowrap">' + acc + '</td></tr>';
+  }).join('');
+  var tot = fil.reduce(function(s, x) { return s + (ver === 'PEND' ? x.SALDO : ver === 'FAVOR' ? x.IMPORTE : (x.ESTADO === 'ANULADO' ? 0 : x.TOTAL_OP)); }, 0);
+  var nom = ver === 'PEND' ? ['factura', 'facturas', ' · se deben '] : ver === 'FAVOR' ? ['proveedor', 'proveedores', ' · a favor '] : ['orden de pago', 'órdenes de pago', ' · pagado '];
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + ' ' + (fil.length === 1 ? nom[0] : nom[1]) + nom[2] + '<b>' + fmt(tot) + '</b> · página ' + (OPL_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (OPL_.pag <= 0 ? ' disabled' : '') + ' onclick="oplPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (OPL_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="oplPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('opl-nav1').innerHTML = nav; $id('opl-nav2').innerHTML = nav;
 }
+// Compatibilidad: otras partes llaman a opRefreshHist para refrescar la lista
+function opRefreshHist() { oplTabla(); }
 
 // ── Nueva orden de pago ──
 function opNueva() { opAbrirModal(null, null); }
