@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "usr111220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "rin111220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -10574,9 +10574,11 @@ async function renderStock() {
   '<option value="ENTRADA">Solo Entradas</option>'+
   '<option value="SALIDA">Solo Salidas</option>'+
   '</select>'+
+  '<select id="strem-filtro-ori" class="fs" style="max-width:190px" onchange="stRefreshRemitos()"><option value="">Todos los orígenes</option><option value="INTERNO">Remito interno</option><option value="TRASPASO">Traspaso entre sucursales</option><option value="COMPRA">Compra</option><option value="VENTA">Venta</option></select>'+
+  '<select id="strem-filtro-est" class="fs" style="max-width:190px" onchange="stRefreshRemitos()"><option value="">Todos los estados</option><option value="PENDIENTE_APROBACION">Esperando aprobación</option><option value="CONFIRMADO">Confirmados</option><option value="ANULADO">Anulados</option><option value="RECHAZADO">Rechazados</option></select>'+
   '</div>'+
   '<div class="tw"><table><thead><tr>'+
-  '<th>Fecha</th><th>N° Remito</th><th>Tipo</th><th>Comprobante</th><th>Estado</th><th></th>'+
+  '<th>Fecha</th><th>N° Remito</th><th>Tipo</th><th>Origen</th><th>Comprobante / motivo</th><th>Estado</th><th>Acciones</th>'+
   '</tr></thead><tbody id="st-rem-body"></tbody></table></div></div>'+
   '</div>'+
 
@@ -10732,27 +10734,47 @@ function stFiltrarInv() {
   });
 }
 
+// 11/12/2026: remitos con el formato estándar — filtros arriba y acciones en cada renglón (Ver y Anular, que vuelve atrás el stock)
+var ST_REM_EST_ = { CONFIRMADO: ['b-green', 'Confirmado'], PENDIENTE_APROBACION: ['b-yellow', 'Esperando aprobación'], ANULADO: ['b-red', 'Anulado'], RECHAZADO: ['b-red', 'Rechazado'], EMITIDO: ['b-blue', 'Emitido'], ENTREGADO: ['b-green', 'Entregado'] };
+var ST_REM_ORI_ = { INTERNO: 'Remito interno', TRASPASO: 'Traspaso', COMPRA: 'Compra', VENTA: 'Venta' };
 async function stRefreshRemitos() {
   var tbody = $id('st-rem-body');
   if (!tbody) return;
   var remitos = window._stRemitos||[];
   var desde = ($id('flt-desde-strem')||{}).value||'';
   var hasta = ($id('flt-hasta-strem')||{}).value||'';
-  var tipo  = ($id('strem-filtro-tipo')||{}).value||'';
+  var tipo  = ($id('strem-filtro-tipo')||{}).value||'', ori = ($id('strem-filtro-ori')||{}).value||'', est = ($id('strem-filtro-est')||{}).value||'';
+  var q = (($id('flt-buscar-strem')||{}).value||'').toLowerCase().trim();
   var fil = fechaFiltrar(remitos,'FECHA',desde,hasta);
   if (tipo) fil = fil.filter(function(r){ return r.TIPO===tipo; });
+  if (ori) fil = fil.filter(function(r){ return String(r.TIPO_COMP||'')===ori; });
+  if (est) fil = fil.filter(function(r){ return String(r.ESTADO||'')===est; });
+  if (q) fil = fil.filter(function(r){ return [r.NRO_REMITO, r.ID_REMITO, r.ID_COMPROBANTE, r.OBSERVACION, r.CLIENTE, r.SUCURSAL, r.SUC_DESTINO].join(' ').toLowerCase().indexOf(q) !== -1; });
   fil = fil.sort(function(a,b){ return (b.FECHA||0)-(a.FECHA||0); });
-  if (!fil.length) { tbody.innerHTML='<tr><td colspan="6" class="tc tdim" style="padding:16px">Sin remitos en el periodo.</td></tr>'; return; }
+  if (!fil.length) { tbody.innerHTML='<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay remitos con esos filtros.</td></tr>'; return; }
   tbody.innerHTML = fil.map(function(r){
-    return '<tr>'+
+    var e = ST_REM_EST_[r.ESTADO] || ['b-gray', r.ESTADO || 'OK'], tc = String(r.TIPO_COMP||''), an = r.ESTADO === 'ANULADO' || r.ESTADO === 'RECHAZADO';
+    var anulable = (tc === 'INTERNO' || tc === 'TRASPASO') && (r.ESTADO === 'CONFIRMADO' || r.ESTADO === 'PENDIENTE_APROBACION');
+    var oriTxt = (ST_REM_ORI_[tc] || tc || '—') + (tc === 'TRASPASO' && r.SUC_DESTINO ? '<div class="tdim" style="font-size:10px">' + vEsc((r.SUCURSAL||'') + ' → ' + r.SUC_DESTINO) + '</div>' : (r.SUCURSAL ? '<div class="tdim" style="font-size:10px">' + vEsc(r.SUCURSAL) + '</div>' : ''));
+    return '<tr'+(an?' style="opacity:.55"':'')+'>'+
       '<td class="mono" style="font-size:12px">'+fmtD(r.FECHA)+'</td>'+
-      '<td class="mono" style="font-size:11px">'+(r.NRO_REMITO||r.ID_REMITO)+'</td>'+
-      '<td><span class="badge '+(r.TIPO==='ENTRADA'?'b-green':'b-red')+'" style="font-size:9px">'+r.TIPO+'</span></td>'+
-      '<td class="mono" style="font-size:11px">'+(r.ID_COMPROBANTE||'—')+'</td>'+
-      '<td><span class="badge b-green" style="font-size:9px">'+(r.ESTADO||'OK')+'</span></td>'+
-      '<td><button class="btn btn-xs btn-info" onclick="stVerRemito(\''+r.ID_REMITO+'\')"><i class="fas fa-eye"></i></button></td>'+
-      '</tr>';
+      '<td class="mono" style="font-size:11px"><b>'+vEsc(r.NRO_REMITO||r.ID_REMITO)+'</b></td>'+
+      '<td><span class="badge '+(r.TIPO==='ENTRADA'?'b-green':'b-red')+'" style="font-size:9px">'+vEsc(r.TIPO)+'</span></td>'+
+      '<td style="font-size:12px">'+oriTxt+'</td>'+
+      '<td style="font-size:11px">'+vEsc(r.ID_COMPROBANTE || String(r.OBSERVACION||'').slice(0,80) || '—')+(r.MOTIVO_RECHAZO&&an?'<div class="tdim" style="font-size:10px">'+vEsc(String(r.MOTIVO_RECHAZO).slice(0,80))+'</div>':'')+'</td>'+
+      '<td><span class="badge '+e[0]+'" style="font-size:9px">'+vEsc(e[1])+'</span></td>'+
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver el remito" onclick="stVerRemito(\''+r.ID_REMITO+'\')"><i class="fas fa-eye"></i></button>'+
+      (anulable ? ' <button class="btn btn-xs btn-d" title="Anular (vuelve atrás el stock)" onclick="stRemAnular(\''+r.ID_REMITO+'\',\''+vEsc(r.NRO_REMITO||r.ID_REMITO)+'\')"><i class="fas fa-ban"></i></button>' : '')+
+      '</td></tr>';
   }).join('');
+}
+async function stRemAnular(id, nro) {
+  var m = await uiPedir('Anular el remito ' + nro + '. Si ya estaba confirmado, el stock vuelve a como estaba. ¿Por qué se anula?', { obligatorio: true }); if (m === null || !String(m).trim()) return;
+  try { var r = await gsRun('gsREM_InternoAnular', id, m); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo anular', 'r2'); return; }
+    toast('Remito ' + nro + ' anulado' + (r.REVIRTIO ? ' · el stock volvió atrás' : '') + ' ✓', 'g');
+    if (typeof _mcDel === 'function') ['remitos_enc', 'remitos_det', 'stock_movimientos', 'bd_articulos'].forEach(function(k) { _mcDel(k); });
+    await renderStock();
+  } catch (e) { toast(e.message || e, 'r2'); }
 }
 
 async function stRefreshMovs() {
