@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "mgc101220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "mti111220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111425';
+var EMA_BUILD = '202612111443';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -21177,7 +21177,7 @@ function mtOrdenVer() {
   // Adicionales (lo que apareció de más, que el cliente aprueba aparte) y factura desde los presupuestos aprobados (17/11/2026)
   if (P && P.ESTADO === 'APROBADO' && typeof fprBloque === 'function' && !rolMec()) { var adh = fprBloque({ ID: O.ORDEN.ID_ORDEN, ESTADO: O.ORDEN.ESTADO, NRO: O.ORDEN.NRO, CLIENTE: o.CLIENTE || '', AMBITO: 'TALLER' }, O.PRESUPS || [], function() { var idO = O.ORDEN.ID_ORDEN; return mtRecargar().then(function() { return mtAbrir(idO); }); }, { soloAdic: true });
     if (adh) h += '<div class="card mb3"><div class="card-hd"><span class="card-title">Adicionales y factura</span></div><div class="card-body">' + adh + '</div></div>'; }
-  if (P && P.ESTADO === 'APROBADO' && O.TRAB) h += mtTrabHtml(O, an);
+  if (O.TRAB && ((P && P.ESTADO === 'APROBADO') || O.ORDEN.INTERNA)) h += mtTrabHtml(O, an);   // 11/12/2026: la orden de mantenimiento propia no lleva presupuesto
   $id('mt-body').innerHTML = h;
   mtFotosCargar();
 }
@@ -21246,6 +21246,12 @@ function mtHora(ms) { if (!ms) return ''; var d = new Date(Number(ms)); return d
 function mtTrabHtml(O, an) {
   var T = O.TRAB, tr = T.TRABAJOS || [], est = O.ORDEN.ESTADO, ed = est === 'EN_TRABAJO' && mtPuede('EDITAR'), nok = tr.filter(function(t) { return t.ESTADO === 'OK'; }).length;
   var h = '<div class="card mb3" id="mt-trab"><div class="card-hd"><span class="card-title">Trabajo y control final</span>' + (tr.length ? '<span class="mt-bd ' + (nok === tr.length ? 'mt-b-g' : 'mt-b-o') + '">' + nok + ' de ' + tr.length + ' con control OK</span>' : '') + '</div><div class="card-body">';
+  if (!tr.length && O.ORDEN.INTERNA) {   // 11/12/2026 (Anibal): orden de mantenimiento propia (máquina o vehículo de la empresa)
+    var faltI = mtChkFaltaTxt(), cerrI = ['ANULADA', 'FACTURADA', 'TERMINADA'].indexOf(est) !== -1;
+    h += '<div class="tdim mb2">Orden de mantenimiento propia: <b>no lleva presupuesto</b>. Con el check list completo se arma el trabajo, cada tarea con quién la hace, <b>Empecé</b>, <b>Terminé</b> y control final. Se anotan los insumos que se usaron (por ejemplo, la raspa) y al cerrar la orden salen del stock.</div>' +
+      (cerrI || an ? '' : faltI ? '<div class="al">' + pcEsc(faltI) + '</div>' : (mtPuede('AGREGAR') && !rolMec() ? '<button class="btn btn-p" style="min-height:48px" id="mt-tr-armar" onclick="mtTrabArmar()">🛠 Armar el trabajo</button>' : '<div class="al">El encargado arma el trabajo y te asigna las tareas.</div>'));
+    return h + '</div></div>';
+  }
   if (!tr.length) {
     h += '<div class="tdim mb2">Se arma una tarea por cada servicio aprobado (si el presupuesto solo tiene repuestos, una por equipo). Después a cada tarea se le elige el mecánico, él marca <b>Empecé</b> y <b>Terminé</b>, y el encargado hace el <b>control final</b>: OK o rechazo para rehacer.</div>' +
       (est === 'APROBADA' && !an && rolMec() ? '<div class="al">El encargado arma el trabajo y te asigna las tareas. Cuando lo haga, aparecen acá.</div>' : '') +
@@ -21268,6 +21274,12 @@ function mtTrabHtml(O, an) {
   });
   if (ed) h += '<div class="flex gap2 mt2" style="flex-wrap:wrap;align-items:center"><select class="fs" id="mt-tr-eq" style="max-width:220px">' + O.EQUIPOS.map(function(x) { return '<option value="' + x.ID_OE + '">' + pcEsc(mtEqIdent(mtEq(x.ID_EQUIPO))) + '</option>'; }).join('') + '</select><button class="btn btn-s" onclick="mtTrabAgregar()">＋ Agregar una tarea que apareció</button></div>';
   if (est === 'EN_TRABAJO' && !an && rolMec()) h += '<div class="tdim mt3" style="font-size:13px">' + (nok === tr.length ? 'Todas las tareas tienen control OK: el encargado cierra la orden.' : 'Faltan ' + (tr.length - nok) + ' con control OK. El control final y el cierre los hace el encargado.') + '</div>';
+  if (est === 'EN_TRABAJO' && !an && !rolMec() && O.ORDEN.INTERNA) {   // 11/12/2026: cierre de la orden propia: los insumos anotados salen del stock
+    var insI = []; (T.EXTRAS || []).forEach(function(r) { if (r.ID_INSUMO) insI.push(pcEsc(r.NOMBRE) + ' × ' + String(r.CANTIDAD).replace('.', ',')); });
+    h += nok === tr.length ? '<div class="al mt3" style="background:#f0fdf4;border-color:#86efac">Todas las tareas tienen control OK. Al cerrar, ' + (insI.length ? 'salen del stock: <b>' + insI.join(', ') + '</b>.' : 'no sale nada del stock (no se anotó ningún insumo).') + '</div><button class="btn btn-p mt2" style="min-height:48px" id="mt-int-cerrar" onclick="mtInternaCerrar()">✔ Cerrar la orden</button>'
+      : '<div class="tdim mt3" style="font-size:13px">La orden se cierra cuando todas las tareas tengan control OK (faltan ' + (tr.length - nok) + ').</div>';
+    return h + '</div></div>';
+  }
   if (est === 'EN_TRABAJO' && !an && !rolMec()) { var SX = T.SALIDA;   // salida al cliente desde la orden del taller (servicios punto 7)
     h += '<div class="mt-it" style="background:#f8fafc;font-size:13px;margin-top:10px"><div class="mt-n"><b>🚚 Salida al cliente</b> <span class="tdim">(si el mecánico va a la base del cliente con herramientas o repuestos)</span><div class="mt2">' +
       (!SX ? (mtPuede('AGREGAR') ? '<button class="btn btn-s" style="min-height:44px" onclick="mtSalida()">🚚 Registrar la salida</button>' : '<span class="tdim">Sin salida.</span>') :
@@ -21301,8 +21313,8 @@ function mtTrabFila(t, T, ed) {
   if (t.INTENTOS > 1) inf.push('vez ' + t.INTENTOS);
   // repuestos usados de más (no estaban en el presupuesto): al cerrar la orden se elige cobrar o sin cargo
   var rx = (T.EXTRAS || []).filter(function(r) { return r.ID_TRAB === t.ID_TRAB; });
-  var rxh = rx.length ? '<div style="margin-top:6px;font-size:13px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:6px 8px"><b>Repuestos que usó y no estaban en el presupuesto:</b>' + rx.map(function(r) { return '<div class="flex gap2" style="align-items:flex-start;margin-top:4px">' + (ed && !r.ID_REMITO ? '<button class="btn btn-s btn-xs" style="flex:0 0 auto" onclick="mtRexSacar(' + t.ID_TRAB + ',' + r.ID_REX + ')">Sacar</button>' : '') + '<span style="flex:1;min-width:0">' + pcEsc(r.NOMBRE) + ' × ' + String(r.CANTIDAD).replace('.', ',') + (r.OBS ? ' <span class="tdim">· ' + pcEsc(r.OBS) + '</span>' : '') + (r.COBRO ? ' <b style="color:' + (r.COBRO === 'COBRAR' ? '#1d4ed8' : '#15803d') + '">· ' + (r.COBRO === 'COBRAR' ? 'se cobra' : 'sin cargo') + '</b>' : ' <span class="tdim">· al cerrar se elige cobrar o sin cargo</span>') + '</span></div>'; }).join('') + '</div>' : '';
-  if (ed && t.ESTADO !== 'PENDIENTE') b += '<button class="btn btn-s" style="min-height:44px" onclick="mtRexAgregar(' + t.ID_TRAB + ')" title="Un repuesto que no estaba en el presupuesto">＋ Repuesto que usé</button>';
+  var rxh = rx.length ? '<div style="margin-top:6px;font-size:13px;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:6px 8px"><b>' + (MT_.ord && MT_.ord.ORDEN.INTERNA ? 'Insumos que usó (salen del stock al cerrar la orden):' : 'Repuestos que usó y no estaban en el presupuesto:') + '</b>' + rx.map(function(r) { return '<div class="flex gap2" style="align-items:flex-start;margin-top:4px">' + (ed && !r.ID_REMITO ? '<button class="btn btn-s btn-xs" style="flex:0 0 auto" onclick="mtRexSacar(' + t.ID_TRAB + ',' + r.ID_REX + ')">Sacar</button>' : '') + '<span style="flex:1;min-width:0">' + pcEsc(r.NOMBRE) + ' × ' + String(r.CANTIDAD).replace('.', ',') + (r.OBS ? ' <span class="tdim">· ' + pcEsc(r.OBS) + '</span>' : '') + (r.COBRO ? ' <b style="color:' + (r.COBRO === 'COBRAR' ? '#1d4ed8' : '#15803d') + '">· ' + (r.COBRO === 'COBRAR' ? 'se cobra' : 'sin cargo') + '</b>' : ' <span class="tdim">· al cerrar se elige cobrar o sin cargo</span>') + '</span></div>'; }).join('') + '</div>' : '';
+  if (ed && t.ESTADO !== 'PENDIENTE') b += '<button class="btn btn-s" style="min-height:44px" onclick="mtRexAgregar(' + t.ID_TRAB + ')" title="' + (MT_.ord && MT_.ord.ORDEN.INTERNA ? 'Un insumo que se usó (sale del stock al cerrar la orden)' : 'Un repuesto que no estaba en el presupuesto') + '">' + (MT_.ord && MT_.ord.ORDEN.INTERNA ? '＋ Insumo que usé' : '＋ Repuesto que usé') + '</button>';
   return '<div class="mt-it' + (t.ESTADO === 'OK' ? ' r-OK' : t.ESTADO === 'RECHAZADO' ? ' r-NO' : '') + '" data-trab="' + t.ID_TRAB + '"><div class="mt-n"><b>' + pcEsc(t.DESCRIPCION) + '</b> <span class="mt-bd ' + x[0] + '">' + pcEsc(x[1]) + '</span>' + (inf.length ? '<div class="tdim" style="font-size:12.5px;margin-top:3px">' + inf.join(' · ') + '</div>' : '') + rxh + '</div>' + sel + '<div class="flex gap2" style="flex-wrap:wrap">' + b + '</div></div>';
 }
 async function mtTrabRecargar() { var id = MT_.ord.ORDEN.ID_ORDEN; await mtRecargar(); await mtAbrir(id); var el = $id('mt-trab'); if (el) el.scrollIntoView({ block: 'start' }); }
@@ -21325,6 +21337,7 @@ async function mtTrabAcc(id, acc, v) {
 // ＋ Repuesto que usé: el mecánico anota un repuesto que no estaba en el presupuesto (se descuenta del stock al cerrar la orden)
 var MT_REX_ = { trab: 0, art: '' };
 function mtRexAgregar(idTrab) {
+  if (MT_.ord && MT_.ord.ORDEN.INTERNA) return mtRexInsumo(idTrab);
   MT_REX_ = { trab: idTrab, art: '' };
   var ops = (MT_.d.ARTS || []).filter(function(a) { return a.T !== 'SERVICIO'; }).map(function(a) { return { v: String(a.I), t: a.N, sub: (a.C ? a.C + ' · ' : '') + 'stock ' + a.S }; });
   showModal('<div class="mh"><span class="mt">＋ Repuesto que usé</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2" style="font-size:14px">' +
@@ -21335,6 +21348,33 @@ function mtRexAgregar(idTrab) {
     '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="mt-rex-ok" onclick="mtRexOk()">Anotar</button></div>');
 }
 function mtRexArt(sel) { MT_REX_.art = sel && sel.length ? sel[0] : ''; }
+// 11/12/2026 (Anibal): en la orden de mantenimiento propia se anotan insumos (raspas, repuestos de máquina), no artículos de venta
+function mtRexInsumo(idTrab) {
+  MT_REX_ = { trab: idTrab, art: '', ins: '' };
+  var ops = ((MT_.ord.TRAB || {}).INSUMOS || []).map(function(x) { return { v: String(x.I), t: x.N, sub: x.I + (x.R ? ' · ' + x.R : '') + ' · stock ' + String(x.S).replace('.', ',') }; });
+  showModal('<div class="mh"><span class="mt">＋ Insumo que usé</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2" style="font-size:14px">' +
+    '<div class="tdim mb2">El insumo que se usó en este mantenimiento (por ejemplo, la raspa que se cambió). <b>Sale del stock cuando se cierra la orden</b>; si la orden se anula, vuelve.</div>' +
+    '<div class="fg"><label class="fl">Insumo *</label>' + uiBusca('mt-rex-i', { opciones: ops, max: 0, sel: [], ph: 'Escribí el nombre o el código (' + ops.length + ')', onchange: 'mtRexIns' }) + '</div>' +
+    '<div class="fg mt2"><label class="fl">Cantidad *</label><input class="fi" id="mt-rex-c" inputmode="decimal" value="1" style="max-width:140px"></div>' +
+    '<div class="fg mt2"><label class="fl">Nota</label><input class="fi" id="mt-rex-o" placeholder="opcional"></div></div>' +
+    '<div class="mf"><button class="btn btn-s" onclick="closeModal()">Cancelar</button><button class="btn btn-p" id="mt-rex-ok" onclick="mtRexInsOk()">Anotar</button></div>');
+}
+function mtRexIns(sel) { MT_REX_.ins = sel && sel.length ? sel[0] : ''; }
+async function mtRexInsOk() {
+  if (!MT_REX_.ins) { toast('Elegí el insumo', 'r2'); return; }
+  var b = $id('mt-rex-ok'); b.disabled = true; b.textContent = 'Guardando…';
+  try { var r = await gsRun('gsMT_TrabAccion', { ID_TRAB: MT_REX_.trab, ACCION: 'REPUESTO', ID_INSUMO: MT_REX_.ins, CANTIDAD: $v('mt-rex-c'), OBS: $v('mt-rex-o') }); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
+    closeModal(); toast('Insumo anotado ✓' + (r.STOCK <= 0 ? ' · ojo: el sistema dice que no hay stock' : ''), r.STOCK <= 0 ? 'r2' : 'g'); await mtTrabRecargar();
+  } catch (e) { toast(e.message, 'r2'); } finally { if (b) { b.disabled = false; b.textContent = 'Anotar'; } }
+}
+async function mtInternaCerrar() {
+  var T = MT_.ord.TRAB || {}, ins = (T.EXTRAS || []).filter(function(r) { return r.ID_INSUMO; });
+  if (!(await uiConfirmar('¿Cerrar la orden ' + MT_.ord.ORDEN.NRO + '? ' + (ins.length ? 'Salen del stock: ' + ins.map(function(r) { return r.NOMBRE + ' × ' + String(r.CANTIDAD).replace('.', ','); }).join(', ') + '.' : 'No sale nada del stock.')))) return;
+  var b = $id('mt-int-cerrar'); if (b) b.disabled = true;
+  try { var r = await gsRun('gsMT_InternaCerrar', MT_.ord.ORDEN.ID_ORDEN); if (!r || !r.ok) { toast((r && r.error) || 'No se pudo', 'r2'); return; }
+    toast('Orden cerrada ✓' + (r.SALIDAS && r.SALIDAS.length ? ' · salió del stock: ' + r.SALIDAS.map(function(x) { return x.NOMBRE + ' × ' + x.CANTIDAD; }).join(', ') : ''), 'g'); await mtTrabRecargar();
+  } catch (e) { toast(e.message, 'r2'); } finally { if (b) b.disabled = false; }
+}
 async function mtRexOk() {
   if (!MT_REX_.art) { toast('Elegí el repuesto', 'r2'); return; }
   var b = $id('mt-rex-ok'); b.disabled = true; b.textContent = 'Guardando…';
