@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8"/>
-<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "rin111220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
+<script>window.EMA_MOTOR="supabase";window.EMA_SB={"url": "https://igxdgivroxmbuolsdagk.supabase.co", "key": "sb_publishable_dgGGJ5PSVp9i4l7Up1r5yw_ADYBEt_G", "esquema": "pruebas", "v": "lpa111220261"};window.EMA_ORIGEN="github";window.google={script:{run:{}}};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <script>
 // Acceso directo de la tablet/celular: con ?puesto entra directo a las estaciones (sin menú) y se puede "Agregar a pantalla de inicio"
@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111635';
+var EMA_BUILD = '202612111716';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -8114,16 +8114,16 @@ function lppLeer() {
 async function lppEnviar(ver) {
   lppLeer();
   var o = { ID_PROVEEDOR: $v('lpp-prov'), NOMBRE: $v('lpp-nom'), FECHA_VIGENCIA: $v('lpp-fec'), DESCUENTO: String($v('lpp-desc') || '0').replace(',', '.'), OBS: $v('lpp-obs'), FILAS: LPP_.filas, SOLO: ($id('lpp-solo') && $id('lpp-solo').checked) ? 'INSUMOS' : '', VER: ver ? 1 : 0 };
-  if (!ver) { var ok = await uiConfirmar('¿Grabar la lista? Pasa a ser la vigente de ese proveedor (la anterior queda vencida) y cambia el costo de los productos que coinciden.'); if (!ok) return; }
+  if (!ver) { var ok = await uiConfirmar('¿Grabar la lista? Pasa a ser la vigente de ese proveedor (la anterior queda vencida) y cambia el costo de los productos que coinciden. Los códigos nuevos se dan de alta como artículos de venta.'); if (!ok) return; }
   var res = $id('lpp-res'); res.innerHTML = '<div class="tdim">' + (ver ? 'Calculando…' : 'Grabando…') + '</div>';
   var r; try { r = await gsRun('gsLPP_Grabar', o); } catch (e) { res.innerHTML = '<div class="al al-r">' + lppEsc(e.message) + '</div>'; return; }
   if (!r || !r.ok) { res.innerHTML = '<div class="al al-r">' + lppEsc((r && r.error) || 'No se pudo') + '</div>'; return; }
   var R = r.RESUMEN;
-  var txt = '<b>' + R.n + '</b> coinciden (' + R.ins + ' insumos · ' + R.art + ' artículos) · <b style="color:#b91c1c">' + R.sube + ' suben</b> · <b style="color:#15803d">' + R.baja + ' bajan</b> · ' + R.nuevo + ' sin costo antes';
-  if (!ver) { res.innerHTML = '<div class="al al-g">✓ Lista grabada y vigente. ' + txt + (r.SIN ? ' · ' + r.SIN + ' códigos no están en el sistema' : '') + '</div>'; toast('Lista grabada ✓', 'g'); LPP_.d = await gsRun('gsLPP_Datos'); var keep = res.innerHTML; lppPintar(); $id('lpp-res').innerHTML = keep; return; }
+  var txt = '<b>' + R.n + '</b> coinciden (' + R.ins + ' insumos · ' + R.art + ' artículos) · <b style="color:#b91c1c">' + R.sube + ' suben</b> · <b style="color:#15803d">' + R.baja + ' bajan</b> · ' + R.nuevo + ' sin costo antes' + (R.alta ? ' · <b style="color:#1d4ed8">' + R.alta + ' códigos nuevos se dan de alta como artículos</b>' : '');
+  if (!ver) { res.innerHTML = '<div class="al al-g">✓ Lista grabada y vigente. ' + txt + (r.ALTAS ? ' · <b>' + r.ALTAS + ' artículos nuevos dados de alta</b> (para venderlos, armá la lista de venta nueva en Precios)' : '') + (r.SIN ? ' · ' + r.SIN + ' códigos sin precio' : '') + '</div>'; toast('Lista grabada ✓', 'g'); LPP_.d = await gsRun('gsLPP_Datos'); var keep = res.innerHTML; lppPintar(); $id('lpp-res').innerHTML = keep; return; }
   var pc = function(x) { return x.COSTO_ANTERIOR > 0 ? Math.round((x.COSTO / x.COSTO_ANTERIOR - 1) * 1000) / 10 : null; };
   var L = r.LINEAS.slice().sort(function(a, b) { return Math.abs(pc(b) || 0) - Math.abs(pc(a) || 0); });
-  res.innerHTML = '<div class="al">' + txt + (r.SIN.length ? ' · <b>' + r.SIN.length + '</b> códigos no están en el sistema' : '') + '</div>' +
+  res.innerHTML = '<div class="al">' + txt + (r.SIN.length ? ' · <b>' + r.SIN.length + '</b> códigos no están en el sistema' + (R.alta ? ' (al grabar se dan de alta los que tienen precio)' : '') : '') + '</div>' +
     '<div class="tw" style="max-height:300px"><table style="font-size:11px"><thead><tr><th>Código</th><th>Qué es</th><th class="tr">Lista</th><th class="tr">Costo antes</th><th class="tr">Costo nuevo</th><th class="tr">Cambio</th></tr></thead><tbody>' +
     L.slice(0, 300).map(function(x) { var p = pc(x); return '<tr><td class="mono">' + lppEsc(x.COD) + '</td><td>' + lppEsc(x.DESCRIPCION) + ' <span class="tdim">(' + (x.TIPO === 'INSUMO' ? 'insumo' : 'artículo') + ')</span></td><td class="mono tr">' + fmt(x.PRECIO_LISTA) + '</td><td class="mono tr">' + (x.COSTO_ANTERIOR ? fmt(x.COSTO_ANTERIOR) : '—') + '</td><td class="mono tr" style="font-weight:700">' + fmt(x.COSTO) + '</td><td class="mono tr" style="color:' + (p > 0 ? '#b91c1c' : (p < 0 ? '#15803d' : '#555')) + '">' + (p === null ? 'nuevo' : (p > 0 ? '+' : '') + String(p).replace('.', ',') + '%') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     (L.length > 300 ? '<div class="tdim" style="font-size:11px">Se muestran los 300 con más cambio de ' + L.length + '.</div>' : '');
@@ -19570,6 +19570,7 @@ function lvPintar() {
     if (bor) h += '<div class="card mt3"><div class="card-body"><b>Borrador N° ' + bor.ID_LV + '</b> listo para revisar. <button class="btn btn-sm btn-info" onclick="lvComparar(' + bor.ID_LV + ')">Ver qué cambia</button> <button class="btn btn-sm btn-p" onclick="lvAprobar(' + bor.ID_LV + ')">✔ Aprobar y poner vigente</button> <button class="btn btn-sm" onclick="lvAnular(' + bor.ID_LV + ')">Anular borrador</button></div></div>';
     else h += '<div class="card mt3"><div class="card-body"><b>Armar una versión nueva</b> (copia la vigente y aplica los cambios; queda en borrador hasta que la apruebes)' +
       '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="lv-ins"> Recalcular los insumos Briomaq con la lista vigente del proveedor y los parámetros (descuento, flete, margen)</label>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="lv-rec" checked> Recalcular el precio de venta de los artículos de proveedor desde su costo (flete + margen + IVA). Los artículos nuevos sin precio entran siempre.</label>' +
       '<div class="fr"><div class="fg" style="flex:2"><label class="fl">Cambiar el precio de un producto</label><input id="lv-q" class="fi" placeholder="Buscá: 295 80 22.5 mirage" oninput="lvBuscar()"></div></div><div id="lv-sug"></div>' +
       '<div id="lv-cam"></div><div class="fg"><label class="fl">Motivo / observación *</label><input id="lv-obs" class="fi" placeholder="Ej: aumento Goodyear 5% noviembre"></div>' +
       '<button class="btn btn-p" onclick="lvNueva()">Armar borrador</button></div></div>';
@@ -19594,12 +19595,12 @@ function lvCambios() {
     return '<tr><td>' + pnEsc(c.NOMBRE) + '</td><td class="mono tr">' + pnPlata(c.ANTES) + '</td><td class="tr"><input class="fi" style="max-width:140px;text-align:right" inputmode="decimal" value="' + c.PRECIO_CON_IVA + '" onchange="LV_.cambios[' + i + '].PRECIO_CON_IVA=parseFloat(String(this.value).replace(/\\./g,\'\').replace(\',\',\'.\'))||0"></td><td><button class="btn btn-xs" onclick="LV_.cambios.splice(' + i + ',1);lvCambios()">✕</button></td></tr>'; }).join('') + '</tbody></table></div>' : '';
 }
 async function lvNueva() {
-  var obs = String($v('lv-obs') || '').trim(), ins = $id('lv-ins') && $id('lv-ins').checked;
+  var obs = String($v('lv-obs') || '').trim(), ins = $id('lv-ins') && $id('lv-ins').checked, rec = $id('lv-rec') && $id('lv-rec').checked;
   if (obs.length < 4) { toast('Escribí el motivo de la versión nueva', 'r'); return; }
-  if (!ins && !LV_.cambios.length) { toast('No hay cambios: tildá recalcular insumos o agregá productos', 'r'); return; }
-  var r; try { r = await gsRun('gsLV_Nueva', { OBS: obs, INSUMOS_DESDE_LISTA: ins ? 1 : 0, CAMBIOS: LV_.cambios.map(function(c) { return { ID_ARTICULO: c.ID_ARTICULO, PRECIO_CON_IVA: c.PRECIO_CON_IVA }; }) }); } catch (e) { r = { ok: false, error: e.message }; }
+  if (!ins && !rec && !LV_.cambios.length) { toast('No hay cambios: tildá recalcular o agregá productos', 'r'); return; }
+  var r; try { r = await gsRun('gsLV_Nueva', { OBS: obs, INSUMOS_DESDE_LISTA: ins ? 1 : 0, RECALCULAR_COSTO: rec ? 1 : 0, CAMBIOS: LV_.cambios.map(function(c) { return { ID_ARTICULO: c.ID_ARTICULO, PRECIO_CON_IVA: c.PRECIO_CON_IVA }; }) }); } catch (e) { r = { ok: false, error: e.message }; }
   if (!r.ok) { $id('lv-cam').insertAdjacentHTML('beforeend', '<div class="al al-r">' + pnEsc(r.error) + '</div>'); return; }
-  LV_.cambios = []; LV_.d = await gsRun('gsLV_Datos'); lvPintar(); lvComparar(r.ID_LV);
+  LV_.cambios = []; toast('Borrador N°' + r.ID_LV + ': ' + (r.AGREGADOS || 0) + ' artículos nuevos y ' + (r.RECALCULADOS || 0) + ' recalculados desde el costo. Revisalo y aprobalo.', 'g'); LV_.d = await gsRun('gsLV_Datos'); lvPintar(); lvComparar(r.ID_LV);
 }
 async function lvComparar(id) {
   var b = $id('lv-cmp'); if (!b) return; b.innerHTML = '<div class="tdim">Comparando…</div>';
