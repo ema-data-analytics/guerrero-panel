@@ -8143,13 +8143,42 @@ function gaEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, functi
 function gaNum(v) { var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? 0 : n; }
 function gaR2(n) { return Math.round(n * 100) / 100; }
 function gaOpts(arr, vacio) { return '<option value="">' + (vacio || '— Elegí —') + '</option>' + arr.map(function(x) { return '<option value="' + gaEsc(x.ID) + '">' + gaEsc(x.NOMBRE) + '</option>'; }).join(''); }
+// 11/12/2026: pantalla con el formato estándar — arriba filtros y «+ Nuevo gasto», abajo la grilla con las acciones de cada renglón.
+// La carga del gasto se abre con «+ Nuevo gasto» (gaNuevo) y al registrarlo vuelve a la lista.
+var GAL_ = { f: { desde: '', hasta: '', q: '', tipo: '', caja: '', est: 'VIG' }, pag: 0 };
+var GAL_POR_PAG = 20;
 async function renderCargaGastos() {
   var el = $id('page-carga-gastos');
   if (!el) return;
-  var def = fechaDefecto30();
+  if (!GAL_.f.desde) { var def = fechaDefecto30(); GAL_.f.desde = def.desde; GAL_.f.hasta = def.hasta; }
+  var F = GAL_.f;
   el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-receipt" style="color:var(--warn)"></i> Gastos varios</div>' +
-    '<div class="page-sub">CADA GASTO SALE DE UNA CAJA O CUENTA</div></div></div>' +
-    '<div class="content"><div class="g2" style="align-items:start"><div>' +
+    '<div class="page-sub">CADA GASTO SALE DE UNA CAJA O CUENTA · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" onclick="gaNuevo()"><i class="fas fa-plus"></i> Nuevo gasto</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="gas-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="GAL_.f.desde=this.value;GAL_.pag=0;gaCargar()"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="gas-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="GAL_.f.hasta=this.value;GAL_.pag=0;gaCargar()"></div>' +
+    '<div style="flex:1;min-width:200px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="gas-buscar" class="fi" style="width:100%" placeholder="Descripción, detalle o caja" value="' + gaEsc(F.q) + '" oninput="GAL_.f.q=this.value;GAL_.pag=0;gaPintar()"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Tipo</div><select id="gas-ftipo" class="fs" onchange="GAL_.f.tipo=this.value;GAL_.pag=0;gaPintar()"><option value="">Todos</option></select></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Caja</div><select id="gas-fcaja" class="fs" onchange="GAL_.f.caja=this.value;GAL_.pag=0;gaPintar()"><option value="">Todas</option></select></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select id="gas-fest" class="fs" onchange="GAL_.f.est=this.value;GAL_.pag=0;gaPintar()">' +
+      [['VIG', 'Vigentes'], ['ANU', 'Anulados'], ['', 'Todos']].map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><button class="btn btn-s" onclick="gaLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="gas-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Caja</th><th class="tr">Importe</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="gas-body"><tr><td colspan="7" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody><tfoot id="gas-pie"></tfoot></table></div>' +
+    '<div class="fbar" id="gas-nav2" style="padding:6px 12px"></div></div></div>';
+  await gaCargar(false);
+}
+function gaLimpiar() { var def = fechaDefecto30(); GAL_.f = { desde: def.desde, hasta: def.hasta, q: '', tipo: '', caja: '', est: 'VIG' }; GAL_.pag = 0; renderCargaGastos(); }
+function gaPag(d) { GAL_.pag += d; gaPintar(); }
+// Formulario de carga: el mismo de siempre, en su propia vista
+async function gaNuevo() {
+  var el = $id('page-carga-gastos'); if (!el) return;
+  el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-receipt" style="color:var(--warn)"></i> Nuevo gasto</div>' +
+    '<div class="page-sub">CADA GASTO SALE DE UNA CAJA O CUENTA</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-s" onclick="renderCargaGastos()"><i class="fas fa-arrow-left"></i> Volver a gastos</button></div></div>' +
+    '<div class="content"><div style="max-width:820px">' +
+    '<input type="hidden" id="gas-desde" value="' + GAL_.f.desde + '"><input type="hidden" id="gas-hasta" value="' + GAL_.f.hasta + '">' +
     '<div class="card mb4"><div class="card-hd"><span class="card-title">Nuevo gasto</span></div><div class="card-body">' +
     '<div class="fr mb3"><div class="fg"><label class="fl">Fecha *</label><input id="gas-fecha" class="fi" type="date" value="' + fechaISO(new Date()) + '"></div>' +
     '<div class="fg"><label class="fl">Sale de *</label><select id="gas-caja" class="fs"><option value="">Cargando...</option></select></div></div>' +
@@ -8165,12 +8194,7 @@ async function renderCargaGastos() {
     '<div id="gas-calc" class="mb3"></div>' +
     '<div class="al al-b mb3" style="font-size:12px">Sueldos, impuestos y fletes se cargan en su pantalla (Sueldos, Impositivo, Transporte). El descuento de cheques se carga en <b>Cheques → Descontar</b>: ahí queda el costo como gasto financiero.</div>' +
     '<button class="btn btn-p" id="gas-btn" style="width:100%;justify-content:center" onclick="gaGuardar()"><i class="fas fa-check-circle"></i> Registrar gasto</button>' +
-    '</div></div></div>' +
-    '<div class="card"><div class="card-hd"><span class="card-title">Gastos</span><span class="badge b-warn" id="gas-cnt">...</span></div>' +
-    '<div class="fbar" style="flex-wrap:wrap;gap:8px"><input id="gas-desde" type="date" class="fi" style="width:140px" value="' + def.desde + '" onchange="gaCargar()">' +
-    '<input id="gas-hasta" type="date" class="fi" style="width:140px" value="' + def.hasta + '" onchange="gaCargar()">' +
-    '<input id="gas-buscar" class="fi" style="width:180px" placeholder="Buscar..." oninput="gaPintar()"></div>' +
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Caja</th><th class="tr">Importe</th><th></th></tr></thead><tbody id="gas-body"></tbody><tfoot id="gas-pie"></tfoot></table></div></div>' +
+    '</div></div>' +
     '</div></div>';
   await gaCargar(true);
 }
@@ -8259,19 +8283,35 @@ async function gaGuardar() {
   } catch (e) { toast('Error: ' + (e.message || e), 'r2'); if (b) b.disabled = false; }
 }
 function gaPintar() {
-  var tb = $id('gas-body'); if (!tb) return;
-  var txt = ($v('gas-buscar') || '').toLowerCase();
-  var lista = _GA.GASTOS.filter(function(g) { return !txt || [g.DESCRIPCION, g.TIPO, g.DETALLE, g.CAJA].join(' ').toLowerCase().indexOf(txt) !== -1; });
-  var tot = 0;
-  tb.innerHTML = lista.length ? lista.map(function(g) {
-    var an = g.ESTADO === 'ANULADO'; if (!an) tot += g.IMPORTE;
-    return '<tr' + (an ? ' style="opacity:.5;text-decoration:line-through"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(g.FECHA) + '</td><td style="font-size:12px">' + gaEsc(g.DESCRIPCION) + '</td>' +
+  var tb = $id('gas-body'); if (!tb || !_GA) return;
+  // opciones de tipo y caja según lo que hay en el período
+  var ft = $id('gas-ftipo'), fc = $id('gas-fcaja');
+  if (ft) { var ts = {}; _GA.GASTOS.forEach(function(g) { if (g.TIPO) ts[g.TIPO] = 1; }); ft.innerHTML = '<option value="">Todos</option>' + Object.keys(ts).sort().map(function(t) { return '<option value="' + gaEsc(t) + '"' + (GAL_.f.tipo === t ? ' selected' : '') + '>' + gaEsc(t) + '</option>'; }).join(''); }
+  if (fc) { var cs = {}; _GA.GASTOS.forEach(function(g) { cs[g.SIN_CAJA ? '(sin caja)' : (g.CAJA || '')] = 1; }); fc.innerHTML = '<option value="">Todas</option>' + Object.keys(cs).sort().map(function(c) { return '<option value="' + gaEsc(c) + '"' + (GAL_.f.caja === c ? ' selected' : '') + '>' + gaEsc(c) + '</option>'; }).join(''); }
+  var F = GAL_.f, txt = (F.q || '').toLowerCase();
+  var lista = _GA.GASTOS.filter(function(g) {
+    var an = g.ESTADO === 'ANULADO';
+    if (F.est === 'VIG' && an) return false; if (F.est === 'ANU' && !an) return false;
+    if (F.tipo && g.TIPO !== F.tipo) return false;
+    if (F.caja && (g.SIN_CAJA ? '(sin caja)' : (g.CAJA || '')) !== F.caja) return false;
+    return !txt || [g.DESCRIPCION, g.TIPO, g.DETALLE, g.CAJA].join(' ').toLowerCase().indexOf(txt) !== -1;
+  });
+  var pags = Math.max(1, Math.ceil(lista.length / GAL_POR_PAG)); if (GAL_.pag > pags - 1) GAL_.pag = pags - 1; if (GAL_.pag < 0) GAL_.pag = 0;
+  var pg = lista.slice(GAL_.pag * GAL_POR_PAG, (GAL_.pag + 1) * GAL_POR_PAG);
+  var tot = lista.reduce(function(s, g) { return s + (g.ESTADO === 'ANULADO' ? 0 : g.IMPORTE); }, 0);
+  tb.innerHTML = pg.length ? pg.map(function(g) {
+    var an = g.ESTADO === 'ANULADO';
+    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(g.FECHA) + '</td><td style="font-size:12px">' + gaEsc(g.DESCRIPCION) + '</td>' +
       '<td><span class="badge b-warn" style="font-size:9px">' + gaEsc(g.TIPO) + '</span></td><td style="font-size:12px">' + (g.SIN_CAJA ? '<span class="tdim" title="Cargado antes de que los gastos movieran la caja">sin caja</span>' : gaEsc(g.CAJA)) + '</td>' +
-      '<td class="mono tr tred">' + fmt(g.IMPORTE) + '</td><td style="white-space:nowrap"><button class="btn btn-xs btn-s" title="Ver" onclick="gaVer(\'' + gaEsc(g.ID) + '\')"><i class="fas fa-eye"></i></button>' +
-      (g.ANULABLE ? ' <button class="btn btn-xs btn-d" title="Anular" onclick="gaAnularPedir(\'' + gaEsc(g.ID) + '\')"><i class="fas fa-ban"></i></button>' : '') + '</td></tr>';
-  }).join('') : '<tr><td colspan="6" class="tc tdim" style="padding:16px">Sin gastos en el período.</td></tr>';
+      '<td class="mono tr tred">' + fmt(g.IMPORTE) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulado' : 'Vigente') + '</span></td>' +
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver el gasto" onclick="gaVer(\'' + gaEsc(g.ID) + '\')"><i class="fas fa-eye"></i></button>' +
+      (g.ANULABLE ? ' <button class="btn btn-xs btn-d" title="Anular (la plata vuelve a la caja)" onclick="gaAnularPedir(\'' + gaEsc(g.ID) + '\')"><i class="fas fa-ban"></i></button>' : '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay gastos con esos filtros.</td></tr>';
   var c = $id('gas-cnt'); if (c) c.textContent = lista.length + (lista.length === 1 ? ' gasto' : ' gastos');
-  var p = $id('gas-pie'); if (p) p.innerHTML = '<tr><td colspan="4" style="font-weight:700">TOTAL (sin anulados)</td><td class="mono tr tred" style="font-weight:700">' + fmt(tot) + '</td><td></td></tr>';
+  var p = $id('gas-pie'); if (p) p.innerHTML = '<tr><td colspan="4" style="font-weight:700">TOTAL (sin anulados)</td><td class="mono tr tred" style="font-weight:700">' + fmt(tot) + '</td><td colspan="2"></td></tr>';
+  var nav = lista.length ? '<span class="tdim" style="font-size:12px">' + lista.length + (lista.length === 1 ? ' gasto' : ' gastos') + ' · total <b>' + fmt(tot) + '</b> · página ' + (GAL_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (GAL_.pag <= 0 ? ' disabled' : '') + ' onclick="gaPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (GAL_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="gaPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  var n1 = $id('gas-nav1'), n2 = $id('gas-nav2'); if (n1) n1.innerHTML = nav; if (n2) n2.innerHTML = nav;
 }
 function gaBuscar(id) { return _GA.GASTOS.filter(function(g) { return String(g.ID) === String(id); })[0]; }
 function gaVer(id) {
