@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111635';
+var EMA_BUILD = '202612111845';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -10614,11 +10614,23 @@ function stgP(n) { return '$ ' + Math.round(n || 0).toLocaleString('es-AR'); }
 function stgE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 async function stGenCargar() {
   var el = $id('st-gen'); if (!el) return;
-  try { STG_.d = await gsRun('gsST_General'); } catch (e) { el.innerHTML = '<div class="al al-r">' + stgE(e.message) + '</div>'; return; }
+  try { STG_.d = await gsRun('gsST_General'); await insPresCargar(STG_); } catch (e) { el.innerHTML = '<div class="al al-r">' + stgE(e.message) + '</div>'; return; }
   if (!STG_.d || !STG_.d.ok) { el.innerHTML = '<div class="al al-r">' + stgE((STG_.d && STG_.d.error) || 'No se pudo calcular el stock') + '</div>'; return; }
   if (STG_.suc === null) STG_.suc = (STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS') ? STG_.d.MI_SUC : '';
   if (STG_.d.MI_SUC && STG_.d.MI_SUC !== 'TODAS' && STG_.vista === 'INS') { STG_.vista = 'ART'; if (STG_.est === 'MOV') STG_.est = ''; }
   stGenPintar();
+}
+// 11/12/2026: piezas al lado de los kilos (las bandas se cuentan en piezas y se descuentan en kg)
+function insPresCargar(dst) {
+  return gsRun('gsBatchLoad', ['m_insumos']).then(function(b) {
+    var m = {}; ((b && b['m_insumos']) || []).forEach(function(i) { var p = parseFloat(i.CANT_PRESENTACION) || 0, u = String(i.UNIDAD_MEDIDA || '').toLowerCase(); if (p > 1 && u === 'kg') m[String(i.ID_INSUMO)] = p; });
+    dst.pres = m;
+  }).catch(function() { dst.pres = dst.pres || {}; });
+}
+function insPiezasTxt(pres, id, st) {
+  var p = pres && pres[String(id)]; if (!p || !(st > 0)) return '';
+  var n = Math.round(st / p * 100) / 100;
+  return '<div style="font-size:10px;font-weight:400;color:var(--text2,#6b7280)">= ' + String(n).replace('.', ',') + ' pieza' + (n === 1 ? '' : 's') + ' de ' + String(p).replace('.', ',') + ' kg</div>';
 }
 function stgLista() { return STG_.vista === 'INS' ? STG_.d.INSUMOS : STG_.d.ARTICULOS; }
 function stgEstado(x) {
@@ -10681,7 +10693,7 @@ function stgTabla() {
     var col = e === 'SIN' ? 'tred' : (e === 'MIN' ? 'twarn' : 'tgreen');
     h += '<tr><td><b>' + stgE(x.NOMBRE) + '</b><div class="tdim mono" style="font-size:10px">' + stgE(ins ? x.ID : (x.CODIGO || ('#' + x.ID))) + (x.MARCA ? ' · ' + stgE(x.MARCA) : '') + '</div></td>' +
       '<td style="font-size:11px">' + stgE(x.RUBRO) + '</td>' +
-      '<td class="mono tr ' + col + '" style="font-weight:700;white-space:nowrap">' + stgN(stgSt(x)) + u + '</td>' +
+      '<td class="mono tr ' + col + '" style="font-weight:700;white-space:nowrap">' + stgN(stgSt(x)) + u + (ins ? insPiezasTxt(STG_.pres, x.ID, stgSt(x)) : '') + '</td>' +
       sucs.map(function(s) { var v = x.STOCK_SUC ? (x.STOCK_SUC[s.CODIGO] || 0) : (s.CODIGO === 'PLANTA' ? x.STOCK : 0); return '<td class="mono tr' + (v < 0 ? ' tred' : v ? '' : ' tdim') + '">' + (v ? stgN(v) : '—') + '</td>'; }).join('') +
       (ins ? '' : '<td class="mono tr"' + (x.RES_OT ? ' style="color:#b45309;font-weight:700" title="Reservado para órdenes de taller: ' + stgE(x.RES_OT) + '"' : '') + '>' + (x.RESERVADO ? stgN(x.RESERVADO) : '—') + (x.RES_OT ? '<div style="font-size:10px;font-weight:400">' + stgE(x.RES_OT) + '</div>' : '') + '</td><td class="mono tr" style="font-weight:700">' + stgN(Math.max(0, stgSt(x) - x.RESERVADO)) + '</td>') +
       '<td class="mono tr tdim">' + (x.MINIMO ? stgN(x.MINIMO) : '—') + '</td>' +
@@ -19976,7 +19988,7 @@ function cbFuente(f) {
 async function renderStockInsumos() {
   var el = cbEl(); if (!el) return;
   if (!CB_.d) el.innerHTML = '<div class="cb-wrap"><div class="al">Calculando el stock de insumos…</div></div>';
-  try { CB_.d = await gsRun('gsINS_Cobertura', {}); } catch (e) { el.innerHTML = '<div class="al al-r">' + cbEsc(e.message) + '</div>'; return; }
+  try { CB_.d = await gsRun('gsINS_Cobertura', {}); await insPresCargar(CB_); } catch (e) { el.innerHTML = '<div class="al al-r">' + cbEsc(e.message) + '</div>'; return; }
   if (!CB_.d || !CB_.d.ok) { el.innerHTML = '<div class="al al-r">' + cbEsc((CB_.d && CB_.d.error) || 'No se pudo calcular') + '</div>'; return; }
   CB_.movs = {};
   cbPintar();
@@ -19997,7 +20009,7 @@ function cbPintar() {
     var col = { r: '#dc2626', y: '#eab308', g: '#16a34a', n: '#9ca3af' }[f.NIVEL], ab = CB_.abierto === f.ID_INSUMO, id = cbEsc(f.ID_INSUMO);
     h += '<div class="cb-fila" id="cb-f-' + id + '" style="border-left:6px solid ' + col + '"><div class="cb-cab" onclick="cbAbrir(\'' + id + '\')">' +
       '<div class="cb-nom"><b>' + cbEsc(f.NOMBRE) + '</b><small>' + id + (f.RUBRO ? ' · ' + cbEsc(f.RUBRO) : '') + '</small></div>' +
-      '<div><div class="cb-k">Stock</div><div class="cb-v">' + cbN(f.STOCK) + ' ' + cbEsc(f.UNIDAD) + '</div></div>' +
+      '<div><div class="cb-k">Stock</div><div class="cb-v">' + cbN(f.STOCK) + ' ' + cbEsc(f.UNIDAD) + insPiezasTxt(CB_.pres, f.ID_INSUMO, f.STOCK) + '</div></div>' +
       '<div><div class="cb-k">Gasto por día ' + cbFuente(f) + '</div><div class="cb-v' + (f.FUENTE === 'ESTIMADO' ? ' cb-est' : '') + '">' + (f.CONSUMO_DIA ? cbN(f.CONSUMO_DIA) + ' ' + cbEsc(f.UNIDAD) : '—') + '</div></div>' +
       '<div><div class="cb-k">Quedan</div><div class="cb-v" style="color:' + col + '">' + (f.STOCK <= 0 ? 'SIN STOCK' : (f.DIAS === null ? '—' : f.DIAS <= 0 ? 'se acaba hoy' : f.DIAS + ' día' + (f.DIAS === 1 ? '' : 's'))) + '</div></div>' +
       '<div><div class="cb-k">Pedir antes del</div><div class="cb-v">' + (f.PEDIR_ANTES ? (f.NIVEL === 'r' ? '<span style="color:#dc2626">¡YA!</span>' : cbFecha(f.PEDIR_ANTES, true)) : '—') + '</div></div></div>' +
