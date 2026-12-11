@@ -29709,7 +29709,7 @@ async function suGuardar() {
 
 // ── ADELANTOS DE SUELDO (04/12/2026, Anibal): la plata sale de la caja cuando se da; al liquidar el sueldo se descuenta sola ──
 var _AD = { emps: [], lista: [], filtro: 'PEND', pag: 0 };
-async function renderCargaAdelantos() {
+async function renderCargaAdelantosForm() {
   var el = $id('page-carga-adelantos'); if (!el) return;
   el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-hand-holding-usd" style="color:var(--warn)"></i> Adelantos de sueldo</div>' +
     '<div class="page-sub">LA PLATA SALE DE LA CAJA HOY · SE DESCUENTA SOLA EN EL SUELDO</div></div></div>' +
@@ -29767,7 +29767,7 @@ async function adGuardar() {
   try {
     await admGrabar('ADELANTO', { FECHA: $v('ad-fecha') || fechaISO(new Date()), ID_EMPLEADO: emp, IMPORTE: imp, ID_CAJA: caja, OBSERVACIONES: $v('ad-obs') });
     toast('Adelanto registrado ✓', 'g'); $id('ad-imp').value = ''; $id('ad-obs').value = '';
-    admLlenarCajas('ad-caja'); await adCargar();
+    admLlenarCajas('ad-caja'); await admsRefrescar('ADELANTO');   // 11/12/2026: al grabar vuelve a la lista
   } catch (e) { toast('Error: ' + (e.message || e), 'r2'); }
   if (b) b.disabled = false;
 }
@@ -31194,7 +31194,11 @@ function admsCfg_(tipo) {
     IMPOSITIVO: { page: 'page-carga-impositivo', titulo: 'Impositivo', icono: 'fa-landmark', sub: 'IMPUESTOS, TASAS Y CARGAS SOCIALES', store: 'carga_impositivo', idf: 'ID_IMPOSITIVO', nuevo: 'Nuevo pago de impuesto', form: 'renderCargaImpositivoForm', hist: 'imp-hist-body', tipoLbl: 'Impuesto',
       tipo: function(r) { return r.TIPO || ''; }, desc: function(r) { return ['Período ' + (r.PERIODO || '—'), r.NRO_DJ ? 'DJ ' + r.NRO_DJ : '', r.DESCRIPCION || r.OBSERVACIONES || ''].filter(function(x) { return x; }).join(' · '); }, imp: function(r) { return +r.IMPORTE || 0; }, anDesc: function(r) { return (r.TIPO || '') + ' ' + (r.PERIODO || ''); } },
     SUELDO: { page: 'page-carga-sueldos', titulo: 'Sueldos', icono: 'fa-users', sub: 'LIQUIDACIONES DE SUELDO', store: 'carga_sueldos', idf: 'ID_SUELDO', nuevo: 'Nueva liquidación', form: 'renderCargaSueldosForm', hist: 'su-hist-body', tipoLbl: 'Período',
-      tipo: function(r) { return r.PERIODO || ''; }, desc: function(r) { return admsEmp_(r.ID_EMPLEADO) + (r.CATEGORIA ? ' · ' + r.CATEGORIA : '') + ' · bruto ' + fmt(r.BRUTO || 0) + (Number(r.ADELANTOS) > 0 ? ' · adelantos ' + fmt(r.ADELANTOS) : '') + (r.FORMA_PAGO ? ' · ' + r.FORMA_PAGO : ''); }, imp: function(r) { return +r.NETO || 0; }, anDesc: function(r) { return 'Sueldo ' + admsEmp_(r.ID_EMPLEADO) + ' ' + (r.PERIODO || ''); } }
+      tipo: function(r) { return r.PERIODO || ''; }, desc: function(r) { return admsEmp_(r.ID_EMPLEADO) + (r.CATEGORIA ? ' · ' + r.CATEGORIA : '') + ' · bruto ' + fmt(r.BRUTO || 0) + (Number(r.ADELANTOS) > 0 ? ' · adelantos ' + fmt(r.ADELANTOS) : '') + (r.FORMA_PAGO ? ' · ' + r.FORMA_PAGO : ''); }, imp: function(r) { return +r.NETO || 0; }, anDesc: function(r) { return 'Sueldo ' + admsEmp_(r.ID_EMPLEADO) + ' ' + (r.PERIODO || ''); } },
+    ADELANTO: { page: 'page-carga-adelantos', titulo: 'Adelantos de sueldo', icono: 'fa-hand-holding-usd', sub: 'LA PLATA SALE DE LA CAJA HOY · SE DESCUENTA SOLA EN EL SUELDO', store: 'carga_adelantos', idf: 'ID_ADELANTO', nuevo: 'Nuevo adelanto', form: 'renderCargaAdelantosForm', hist: 'ad-body', tipoLbl: 'Empleado',
+      tipo: function(r) { return admsEmp_(r.ID_EMPLEADO); }, desc: function(r) { return r.OBSERVACIONES || '—'; }, imp: function(r) { return +r.IMPORTE || 0; }, anDesc: function(r) { return 'Adelanto ' + admsEmp_(r.ID_EMPLEADO); },
+      est: function(r) { return r.ESTADO === 'ANULADO' ? '<span class="badge b-red" style="font-size:9px">Anulado</span>' : r.ESTADO === 'DESCONTADO' ? '<span class="badge b-green" style="font-size:9px">Descontado en sueldo</span>' : '<span class="badge b-yellow" style="font-size:9px">Pendiente de descontar</span>'; },
+      anulable: function(r) { return r.ESTADO === 'ACTIVO'; } }   // 11/12/2026: el adelanto ya descontado en un sueldo no se anula desde acá
   }[tipo];
 }
 async function admsLista(tipo) {
@@ -31250,9 +31254,9 @@ function admsPintar(tipo) {
     var an = r.ESTADO === 'ANULADO', id = String(r[C.idf]);
     return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(r.FECHA) + '</td><td><span class="badge b-blue" style="font-size:9px">' + gaEsc(C.tipo(r) || '—') + '</span></td>' +
       '<td style="font-size:12px">' + gaEsc(C.desc(r)) + '</td><td style="font-size:12px">' + gaEsc(admsCaja_(r.ID_CAJA)) + '</td><td class="mono tr tred" style="font-weight:700">' + fmt(C.imp(r)) + '</td>' +
-      '<td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulado' : 'Vigente') + '</span></td>' +
+      '<td>' + (C.est ? C.est(r) : '<span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulado' : 'Vigente') + '</span>') + '</td>' +
       '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver el registro" onclick="admsVer(\'' + tipo + '\',\'' + gaEsc(id) + '\')"><i class="fas fa-eye"></i></button>' +
-      (an ? '' : ' <button class="btn btn-xs btn-d" title="Anular (la plata vuelve a la caja)" onclick="admsAnular(\'' + tipo + '\',\'' + gaEsc(id) + '\')"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+      (an || (C.anulable && !C.anulable(r)) ? '' : ' <button class="btn btn-xs btn-d" title="Anular (la plata vuelve a la caja)" onclick="admsAnular(\'' + tipo + '\',\'' + gaEsc(id) + '\')"><i class="fas fa-ban"></i></button>') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay registros con esos filtros.</td></tr>';
   var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + (fil.length === 1 ? ' registro' : ' registros') + ' · total (sin anulados) <b>' + fmt(tot) + '</b> · página ' + (ADMS_.pag[tipo] + 1) + ' de ' + pags + '</span>' +
     '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (ADMS_.pag[tipo] <= 0 ? ' disabled' : '') + ' onclick="admsPag(\'' + tipo + '\',-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (ADMS_.pag[tipo] >= pags - 1 ? ' disabled' : '') + ' onclick="admsPag(\'' + tipo + '\',1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
@@ -31295,6 +31299,7 @@ async function renderCargaSueldos() { return admsLista('SUELDO'); }
 async function trRefreshHist() { return admsRefrescar('TRANSPORTE'); }
 async function impRefreshHist() { return admsRefrescar('IMPOSITIVO'); }
 async function suRefreshHist() { return admsRefrescar('SUELDO'); }
+async function renderCargaAdelantos() { return admsLista('ADELANTO'); }
 </script>
 
 </body>
