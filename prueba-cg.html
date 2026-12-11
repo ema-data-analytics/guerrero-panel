@@ -29135,7 +29135,7 @@ function finAnular(i) { var g = (window._finRows || [])[i]; if (g) admAnularPedi
 // MOD-TRANSPORTE — Carga de Gastos de Transporte
 // ============================================================
 
-async function renderCargaTransporte() {
+async function renderCargaTransporteForm() {
   var el = $id('page-carga-transporte');
   var hoy = fechaISO(new Date());
 
@@ -29232,7 +29232,7 @@ async function trGuardar() {
   } catch(e) { toast('Error: '+e.message, 'r2'); if (btn) btn.disabled = false; }
 }
 
-async function trRefreshHist() {
+async function trRefreshHistViejo() {
   var body = $id('tr-hist-body');
   if (!body) return;
   var desde = ($id('tr-hist-desde')||{}).value||'';
@@ -29270,7 +29270,7 @@ async function trRefreshHist() {
 // MOD-IMPOSITIVO — Carga de Gastos Impositivos
 // ============================================================
 
-async function renderCargaImpositivo() {
+async function renderCargaImpositivoForm() {
   var el = $id('page-carga-impositivo');
   var hoy = fechaISO(new Date());
   var mesActual = fechaISO(new Date()).slice(0,7);
@@ -29393,7 +29393,7 @@ async function impGuardar() {
   } catch(e) { toast('Error: '+e.message, 'r2'); if (btn) btn.disabled = false; }
 }
 
-async function impRefreshHist() {
+async function impRefreshHistViejo() {
   var body = $id('imp-hist-body');
   if (!body) return;
   var periodo = ($id('imp-hist-desde')||{}).value||'';
@@ -29434,7 +29434,7 @@ async function impRefreshHist() {
 // MOD-SUELDOS — Carga de Liquidaciones de Sueldos
 // ============================================================
 
-async function renderCargaSueldos() {
+async function renderCargaSueldosForm() {
   var el = $id('page-carga-sueldos');
   var hoy = new Date();
   var hoyStr = fechaISO(hoy);
@@ -29772,7 +29772,7 @@ async function adGuardar() {
   if (b) b.disabled = false;
 }
 
-async function suRefreshHist() {
+async function suRefreshHistViejo() {
   var body = $id('su-hist-body');
   if (!body) return;
   body.innerHTML = '<div class="tdim tc" style="padding:20px">Cargando...</div>';
@@ -31180,5 +31180,122 @@ async function avcAnularOk(id) { var r; try { r = await gsRun('gsAVC_Anular', id
 // 26/11/2026: copia de la página en el aparato para poder abrir el sistema sin internet (la tablet de la estación)
 if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function() {}); } catch (e) {} }
 </script>
+<script>
+// ═════════ 11/12/2026: TRANSPORTE, IMPOSITIVO y SUELDOS con el formato estándar ═════════
+// Arriba filtros y «+ Nuevo …», abajo la grilla con Ver y Anular en cada renglón.
+// La carga se abre aparte (el formulario de siempre) y al grabar vuelve a la lista.
+var ADMS_ = { f: {}, pag: {}, rows: {}, cajas: null, emps: null, abriendo: false };
+var ADMS_POR_PAG = 20;
+function admsEmp_(id) { var e = (ADMS_.emps || []).filter(function(x) { return String(x.ID_EMPLEADO) === String(id); })[0]; return e ? ((e.APELLIDO || '') + ' ' + (e.NOMBRE || '')).trim() : String(id || ''); }
+function admsCfg_(tipo) {
+  return {
+    TRANSPORTE: { page: 'page-carga-transporte', titulo: 'Gastos de Transporte', icono: 'fa-truck', sub: 'FLETES Y TRANSPORTES', store: 'carga_transporte', idf: 'ID_TRANSPORTE', nuevo: 'Nuevo transporte', form: 'renderCargaTransporteForm', hist: 'tr-hist-body', tipoLbl: 'Unidad de negocio',
+      tipo: function(r) { return r.UNIDAD_NEGOCIO || ''; }, desc: function(r) { return [r.DESCRIPCION, r.ORIGEN && r.DESTINO ? r.ORIGEN + ' → ' + r.DESTINO : '', r.NRO_COMP ? 'Comp. ' + r.NRO_COMP : ''].filter(function(x) { return x; }).join(' · '); }, imp: function(r) { return +r.IMPORTE || 0; }, anDesc: function(r) { return 'Transporte ' + (r.UNIDAD_NEGOCIO || ''); } },
+    IMPOSITIVO: { page: 'page-carga-impositivo', titulo: 'Impositivo', icono: 'fa-landmark', sub: 'IMPUESTOS, TASAS Y CARGAS SOCIALES', store: 'carga_impositivo', idf: 'ID_IMPOSITIVO', nuevo: 'Nuevo pago de impuesto', form: 'renderCargaImpositivoForm', hist: 'imp-hist-body', tipoLbl: 'Impuesto',
+      tipo: function(r) { return r.TIPO || ''; }, desc: function(r) { return ['Período ' + (r.PERIODO || '—'), r.NRO_DJ ? 'DJ ' + r.NRO_DJ : '', r.DESCRIPCION || r.OBSERVACIONES || ''].filter(function(x) { return x; }).join(' · '); }, imp: function(r) { return +r.IMPORTE || 0; }, anDesc: function(r) { return (r.TIPO || '') + ' ' + (r.PERIODO || ''); } },
+    SUELDO: { page: 'page-carga-sueldos', titulo: 'Sueldos', icono: 'fa-users', sub: 'LIQUIDACIONES DE SUELDO', store: 'carga_sueldos', idf: 'ID_SUELDO', nuevo: 'Nueva liquidación', form: 'renderCargaSueldosForm', hist: 'su-hist-body', tipoLbl: 'Período',
+      tipo: function(r) { return r.PERIODO || ''; }, desc: function(r) { return admsEmp_(r.ID_EMPLEADO) + (r.CATEGORIA ? ' · ' + r.CATEGORIA : '') + ' · bruto ' + fmt(r.BRUTO || 0) + (Number(r.ADELANTOS) > 0 ? ' · adelantos ' + fmt(r.ADELANTOS) : '') + (r.FORMA_PAGO ? ' · ' + r.FORMA_PAGO : ''); }, imp: function(r) { return +r.NETO || 0; }, anDesc: function(r) { return 'Sueldo ' + admsEmp_(r.ID_EMPLEADO) + ' ' + (r.PERIODO || ''); } }
+  }[tipo];
+}
+async function admsLista(tipo) {
+  var C = admsCfg_(tipo), el = $id(C.page); if (!el) return;
+  if (!ADMS_.f[tipo]) { var d = fechaDefecto30(); ADMS_.f[tipo] = { desde: d.desde, hasta: d.hasta, q: '', tipo: '', est: 'VIG' }; ADMS_.pag[tipo] = 0; }
+  var F = ADMS_.f[tipo], k = tipo.toLowerCase();
+  el.innerHTML = '<div class="page-hdr"><div><div class="page-title"><i class="fas ' + C.icono + '" style="color:var(--accent)"></i> ' + C.titulo + '</div>' +
+    '<div class="page-sub">' + C.sub + ' · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" onclick="admsNuevo(\'' + tipo + '\')"><i class="fas fa-plus"></i> ' + C.nuevo + '</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="admsSet(\'' + tipo + '\',\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="admsSet(\'' + tipo + '\',\'hasta\',this.value)"></div>' +
+    '<div style="flex:1;min-width:200px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input class="fi" style="width:100%" placeholder="Buscar…" value="' + gaEsc(F.q) + '" oninput="admsSet(\'' + tipo + '\',\'q\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">' + C.tipoLbl + '</div><select id="adms-ft-' + k + '" class="fs" onchange="admsSet(\'' + tipo + '\',\'tipo\',this.value)"><option value="">Todos</option></select></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select class="fs" onchange="admsSet(\'' + tipo + '\',\'est\',this.value)">' +
+      [['VIG', 'Vigentes'], ['ANU', 'Anulados'], ['', 'Todos']].map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><button class="btn btn-s" onclick="admsLimpiar(\'' + tipo + '\')"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="adms-nav1-' + k + '" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead><tr><th>Fecha</th><th>' + C.tipoLbl + '</th><th>Detalle</th><th>Caja</th><th class="tr">Importe</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="adms-body-' + k + '"><tr><td colspan="7" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="adms-nav2-' + k + '" style="padding:6px 12px"></div></div></div>';
+  await admsCargar(tipo);
+}
+async function admsCargar(tipo) {
+  var C = admsCfg_(tipo), tb = $id('adms-body-' + tipo.toLowerCase()); if (!tb) return;
+  try {
+    var rr = await Promise.all([ADB.getAll(C.store), ADMS_.cajas ? Promise.resolve(ADMS_.cajas) : ADB.getAll('cajas'), ADMS_.emps ? Promise.resolve(ADMS_.emps) : ADB.getAll('m_empleados')]);
+    ADMS_.rows[tipo] = rr[0] || []; ADMS_.cajas = rr[1] || []; ADMS_.emps = rr[2] || [];
+  } catch (e) { tb.innerHTML = '<tr><td colspan="7"><div class="al al-r">No se pudieron leer los registros: ' + gaEsc(e.message || e) + '</div></td></tr>'; return; }
+  admsPintar(tipo);
+}
+function admsSet(tipo, k, v) { ADMS_.f[tipo][k] = v; ADMS_.pag[tipo] = 0; admsPintar(tipo); }
+function admsLimpiar(tipo) { ADMS_.f[tipo] = null; admsLista(tipo); }
+function admsPag(tipo, d) { ADMS_.pag[tipo] += d; admsPintar(tipo); }
+function admsCaja_(id) { var c = (ADMS_.cajas || []).filter(function(x) { return String(x.ID_CAJA) === String(id); })[0]; return c ? c.CAJA_DESC : (id ? String(id) : '—'); }
+function admsFiltrar_(tipo) {
+  var C = admsCfg_(tipo), F = ADMS_.f[tipo], q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  return (ADMS_.rows[tipo] || []).filter(function(r) {
+    var f = +r.FECHA || 0; if (d0 && f < d0) return false; if (d1 && f > d1) return false;
+    var an = r.ESTADO === 'ANULADO'; if (F.est === 'VIG' && an) return false; if (F.est === 'ANU' && !an) return false;
+    if (F.tipo && C.tipo(r) !== F.tipo) return false;
+    return !q || (C.tipo(r) + ' ' + C.desc(r) + ' ' + admsCaja_(r.ID_CAJA)).toLowerCase().indexOf(q) !== -1;
+  }).sort(function(a, b) { return (+b.FECHA || 0) - (+a.FECHA || 0); });
+}
+function admsPintar(tipo) {
+  var C = admsCfg_(tipo), k = tipo.toLowerCase(), tb = $id('adms-body-' + k); if (!tb || !ADMS_.rows[tipo]) return;
+  var ft = $id('adms-ft-' + k); if (ft) { var ts = {}; ADMS_.rows[tipo].forEach(function(r) { var t = C.tipo(r); if (t) ts[t] = 1; }); ft.innerHTML = '<option value="">Todos</option>' + Object.keys(ts).sort().map(function(t) { return '<option value="' + gaEsc(t) + '"' + (ADMS_.f[tipo].tipo === t ? ' selected' : '') + '>' + gaEsc(t) + '</option>'; }).join(''); }
+  var fil = admsFiltrar_(tipo), pags = Math.max(1, Math.ceil(fil.length / ADMS_POR_PAG));
+  if (ADMS_.pag[tipo] > pags - 1) ADMS_.pag[tipo] = pags - 1; if (ADMS_.pag[tipo] < 0) ADMS_.pag[tipo] = 0;
+  var pg = fil.slice(ADMS_.pag[tipo] * ADMS_POR_PAG, (ADMS_.pag[tipo] + 1) * ADMS_POR_PAG);
+  var tot = fil.reduce(function(s, r) { return s + (r.ESTADO === 'ANULADO' ? 0 : C.imp(r)); }, 0);
+  tb.innerHTML = pg.length ? pg.map(function(r) {
+    var an = r.ESTADO === 'ANULADO', id = String(r[C.idf]);
+    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(r.FECHA) + '</td><td><span class="badge b-blue" style="font-size:9px">' + gaEsc(C.tipo(r) || '—') + '</span></td>' +
+      '<td style="font-size:12px">' + gaEsc(C.desc(r)) + '</td><td style="font-size:12px">' + gaEsc(admsCaja_(r.ID_CAJA)) + '</td><td class="mono tr tred" style="font-weight:700">' + fmt(C.imp(r)) + '</td>' +
+      '<td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulado' : 'Vigente') + '</span></td>' +
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver el registro" onclick="admsVer(\'' + tipo + '\',\'' + gaEsc(id) + '\')"><i class="fas fa-eye"></i></button>' +
+      (an ? '' : ' <button class="btn btn-xs btn-d" title="Anular (la plata vuelve a la caja)" onclick="admsAnular(\'' + tipo + '\',\'' + gaEsc(id) + '\')"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" class="tc tdim" style="padding:16px">No hay registros con esos filtros.</td></tr>';
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + (fil.length === 1 ? ' registro' : ' registros') + ' · total (sin anulados) <b>' + fmt(tot) + '</b> · página ' + (ADMS_.pag[tipo] + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (ADMS_.pag[tipo] <= 0 ? ' disabled' : '') + ' onclick="admsPag(\'' + tipo + '\',-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (ADMS_.pag[tipo] >= pags - 1 ? ' disabled' : '') + ' onclick="admsPag(\'' + tipo + '\',1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('adms-nav1-' + k).innerHTML = nav; $id('adms-nav2-' + k).innerHTML = nav;
+}
+function admsBuscar_(tipo, id) { var C = admsCfg_(tipo); return (ADMS_.rows[tipo] || []).filter(function(r) { return String(r[C.idf]) === String(id); })[0]; }
+function admsVer(tipo, id) {
+  var C = admsCfg_(tipo), r = admsBuscar_(tipo, id); if (!r) return;
+  var ya = { _id: 1, _fila: 1, _extra: 1, FECHA: 1, ESTADO: 1, ID_CAJA: 1, USUARIO: 1, MOTIVO_ANULACION: 1 }; ya[C.idf] = 1;
+  function row(l, v) { return v !== '' && v !== null && v !== undefined ? '<div class="er-line er-neutral"><span style="color:var(--dim);font-size:12px">' + l + '</span><span style="font-size:13px">' + v + '</span></div>' : ''; }
+  var otros = Object.keys(r).filter(function(x) { return !ya[x] && r[x] !== '' && r[x] !== null && r[x] !== undefined && typeof r[x] !== 'object'; }).map(function(x) {
+    var v = r[x]; if (/^ID_EMPLEADO$/.test(x)) v = admsEmp_(v); else if (/FECHA/.test(x) && +v > 1e11) v = fmtD(v); else if (/IMPORTE|NETO|BRUTO|DEDUC|ADELANT|PAGADO|MONTO|TOTAL/.test(x) && !isNaN(+v)) v = fmt(+v);
+    return row(x.replace(/_/g, ' ').toLowerCase().replace(/^./, function(c) { return c.toUpperCase(); }), gaEsc(String(v)));
+  }).join('');
+  showModal('<div class="mh"><span class="mt">' + C.titulo + ' #' + gaEsc(id) + '</span><button class="mc" onclick="closeModal()">×</button></div><div class="mb2">' +
+    row('Fecha', fmtD(r.FECHA)) + row('Caja', gaEsc(admsCaja_(r.ID_CAJA))) + row('Cargó', gaEsc(r.USUARIO || '')) + otros +
+    (r.ESTADO === 'ANULADO' ? '<div class="al al-r mt3">Anulado' + (r.MOTIVO_ANULACION ? ': ' + gaEsc(r.MOTIVO_ANULACION) : '') + '</div>' : '') +
+    '</div><div class="mf"><button class="btn btn-s" onclick="closeModal()">Cerrar</button></div>');
+}
+function admsAnular(tipo, id) { var C = admsCfg_(tipo), r = admsBuscar_(tipo, id); if (!r) return; admAnularPedir(tipo, id, C.anDesc(r), C.imp(r), function() { admsCargar(tipo); }); }
+// Abre el formulario de carga de siempre, sin el historial viejo (ahora está la lista) y con «Volver»
+async function admsNuevo(tipo) {
+  var C = admsCfg_(tipo), el = $id(C.page);
+  ADMS_.abriendo = true;
+  try { await window[C.form](); } finally { ADMS_.abriendo = false; }
+  var h = $id(C.hist), card = h ? h.closest('.card') : null;
+  if (card) { var g = card.parentElement; card.remove(); if (g) { g.style.gridTemplateColumns = '1fr'; g.style.maxWidth = '820px'; } }
+  var hdr = el ? el.querySelector('.page-hdr') : null;
+  if (hdr) { var t = hdr.querySelector('.page-title'); if (t) t.innerHTML = '<i class="fas ' + C.icono + '" style="color:var(--accent)"></i> ' + C.nuevo; var b = document.createElement('div'); b.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap'; b.innerHTML = '<button class="btn btn-s" onclick="admsLista(\'' + tipo + '\')"><i class="fas fa-arrow-left"></i> Volver a ' + C.titulo.toLowerCase() + '</button>'; hdr.appendChild(b); }
+}
+// Después de grabar, las pantallas llaman a su «refresh» de siempre: si está la lista se recarga; si está el formulario, vuelve a la lista
+function admsRefrescar(tipo) {
+  if (ADMS_.abriendo) return;
+  if ($id('adms-body-' + tipo.toLowerCase())) return admsCargar(tipo);
+  return admsLista(tipo);
+}
+async function renderCargaTransporte() { return admsLista('TRANSPORTE'); }
+async function renderCargaImpositivo() { return admsLista('IMPOSITIVO'); }
+async function renderCargaSueldos() { return admsLista('SUELDO'); }
+async function trRefreshHist() { return admsRefrescar('TRANSPORTE'); }
+async function impRefreshHist() { return admsRefrescar('IMPOSITIVO'); }
+async function suRefreshHist() { return admsRefrescar('SUELDO'); }
+</script>
+
 </body>
 </html>
