@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612101945';
+var EMA_BUILD = '202612111400';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -9164,56 +9164,101 @@ async function dcAnularPago(id) {
 var _COB = null, _cobFormas = [];
 function cobCli(id) { return (_COB && _COB.CLIENTES || []).filter(function(c) { return String(c.ID_CLIENTE) === String(id); })[0]; }
 function cobPend(v) { return v.ESTADO !== 'ANULADA' && v.TIPO_COMP.indexOf('NC') !== 0 && v.SALDO > 0.005; }
+// 11/12/2026: pantalla con el formato estándar — arriba filtros y «+ Nuevo cobro», abajo una grilla con las acciones de cada renglón.
+// «Mostrar» elige qué lista ver: los cobros (recibos) hechos o los comprobantes que falta cobrar.
+var COBL_ = { f: { ver: 'COBROS', desde: '', hasta: '', q: '', est: 'TODOS' }, pag: 0 };
+var COBL_POR_PAG = 20;
 async function renderCobranzas() {
   var el = $id('page-cobranzas');
   if (!el) return;
   el.innerHTML = '<div class="content"><div class="tdim tc" style="padding:30px">Cargando…</div></div>';
   try { _COB = await gsRun('gsVTA_Datos'); }
   catch (e) { el.innerHTML = '<div class="content"><div class="al al-r">No se pudieron cargar las cobranzas: ' + vEsc(e.message || e) + '</div></div>'; return; }
-  var pend = (_COB.VENTAS || []).filter(cobPend);
-  var act = (_COB.COBROS || []).filter(function(c) { return c.ESTADO !== 'ANULADO'; });
-  var deud = {}; pend.forEach(function(v) { deud[v.CLIENTE] = 1; });
+  var F = COBL_.f;
+  var estOpts = F.ver === 'PEND' ? [['TODOS', 'Todos'], ['PENDIENTE', 'Sin cobrar nada'], ['PARCIAL', 'Cobrado en parte']] : [['TODOS', 'Todos'], ['OK', 'Vigentes'], ['ANULADO', 'Anulados']];
   el.innerHTML =
     '<div class="page-hdr"><div><div class="page-title"><i class="fas fa-hand-holding-usd" style="color:var(--success)"></i> Cobranzas</div>' +
-    '<div class="page-sub">COBRO DE COMPROBANTES PENDIENTES</div></div><button class="btn btn-g" onclick="cobrNuevo()"><i class="fas fa-plus"></i> Nuevo cobro</button></div>' +
-    '<div class="content"><div class="g3 mb4">' +
-    '<div class="stat" style="border-top:3px solid var(--warn)"><div class="stat-label">Por cobrar</div><div class="stat-val sv-warn">' + fmt(pend.reduce(function(s, v) { return s + v.SALDO; }, 0)) + '</div><div class="stat-sub">' + pend.length + ' comprobante' + (pend.length === 1 ? '' : 's') + '</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--success)"><div class="stat-label">Cobrado</div><div class="stat-val sv-green">' + fmt(act.reduce(function(s, c) { return s + c.TOTAL; }, 0)) + '</div><div class="stat-sub">' + act.length + ' cobro' + (act.length === 1 ? '' : 's') + '</div></div>' +
-    '<div class="stat" style="border-top:3px solid var(--danger)"><div class="stat-label">Clientes que deben</div><div class="stat-val sv-red">' + Object.keys(deud).length + '</div><div class="stat-sub">con saldo</div></div></div>' +
-    '<div class="card mb4"><div class="card-hd"><span class="card-title">Por cobrar</span><span class="badge b-warn">' + pend.length + '</span></div>' +
-    '<div class="fbar"><input id="cobr-buscar" class="fi" style="max-width:260px" placeholder="Buscar cliente…" oninput="cobrRefreshPend()"/></div>' +
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>N°</th><th>Tipo</th><th>Cliente</th><th class="tr">Total</th><th class="tr">Debe</th><th>Estado</th><th></th></tr></thead><tbody id="cobr-pend-body"></tbody></table></div></div>' +
-    '<div class="card"><div class="card-hd"><span class="card-title">Cobros</span><span class="badge b-blue" id="cobr-hist-cnt"></span></div>' + buildFiltroFechas('cobr', 'cobrRefreshHist()') +
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Recibo</th><th>Cliente</th><th>Comprobantes</th><th>Formas</th><th class="tr">Total</th><th>Estado</th><th></th></tr></thead><tbody id="cobr-hist-body"></tbody></table></div></div></div>';
-  cobrRefreshPend(); cobrRefreshHist();
+    '<div class="page-sub">COBROS A CLIENTES · FILTRÁ Y ELEGÍ LA ACCIÓN EN CADA RENGLÓN</div></div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-g" onclick="cobrNuevo()"><i class="fas fa-plus"></i> Nuevo cobro</button></div></div>' +
+    '<div class="content"><div class="card"><div class="fbar" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Mostrar</div><select id="cobl-ver" class="fs" onchange="coblVer(this.value)">' +
+      [['COBROS', 'Cobros hechos (recibos)'], ['PEND', 'Comprobantes por cobrar']].map(function(o) { return '<option value="' + o[0] + '"' + (F.ver === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Desde</div><input id="cobl-desde" type="date" class="fi" style="width:150px" value="' + F.desde + '" onchange="coblSet(\'desde\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Hasta</div><input id="cobl-hasta" type="date" class="fi" style="width:150px" value="' + F.hasta + '" onchange="coblSet(\'hasta\',this.value)"></div>' +
+    '<div style="flex:1;min-width:220px"><div class="tdim" style="font-size:11px;margin-bottom:3px">Buscar</div><input id="cobl-q" class="fi" style="width:100%" placeholder="Cliente, N° de recibo o N° de comprobante" value="' + vEsc(F.q) + '" oninput="coblSet(\'q\',this.value)"></div>' +
+    '<div><div class="tdim" style="font-size:11px;margin-bottom:3px">Estado</div><select id="cobl-est" class="fs" onchange="coblSet(\'est\',this.value)">' +
+      estOpts.map(function(o) { return '<option value="' + o[0] + '"' + (F.est === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+    '<div><button class="btn btn-s" onclick="coblLimpiar()"><i class="fas fa-eraser"></i> Limpiar</button></div></div>' +
+    '<div class="fbar" id="cobl-nav1" style="padding:6px 12px"></div>' +
+    '<div class="tw"><table><thead id="cobl-head"></thead><tbody id="cobl-body"><tr><td colspan="8" class="tc tdim" style="padding:16px">Cargando…</td></tr></tbody></table></div>' +
+    '<div class="fbar" id="cobl-nav2" style="padding:6px 12px"></div></div></div>';
+  coblTabla();
 }
-function cobrRefreshPend() {
-  var tb = $id('cobr-pend-body'); if (!tb) return;
-  var q = (($id('cobr-buscar') || {}).value || '').toLowerCase();
-  var pend = (_COB.VENTAS || []).filter(function(v) { var c = cobCli(v.CLIENTE); return cobPend(v) && (!q || (c ? c.NOMBRE : '').toLowerCase().indexOf(q) !== -1); })
-    .sort(function(a, b) { return a.FECHA - b.FECHA; });
-  tb.innerHTML = !pend.length ? '<tr><td colspan="8" class="tc tdim" style="padding:16px">Nada por cobrar.</td></tr>' : pend.map(function(v) {
+function coblVer(v) { COBL_.f.ver = v; COBL_.f.est = 'TODOS'; COBL_.pag = 0; renderCobranzas(); }
+function coblSet(k, v) { COBL_.f[k] = v; COBL_.pag = 0; coblTabla(); }
+function coblLimpiar() { COBL_.f = { ver: COBL_.f.ver, desde: '', hasta: '', q: '', est: 'TODOS' }; COBL_.pag = 0; renderCobranzas(); }
+function coblPag(d) { COBL_.pag += d; coblTabla(); }
+function coblFiltrar() {
+  var F = COBL_.f, q = (F.q || '').toLowerCase().trim();
+  var d0 = F.desde ? new Date(F.desde + 'T00:00:00').getTime() : 0, d1 = F.hasta ? new Date(F.hasta + 'T23:59:59').getTime() : 0;
+  var enFecha = function(f) { f = +f || 0; return !(d0 && f < d0) && !(d1 && f > d1); };
+  if (F.ver === 'PEND') {
+    return (_COB.VENTAS || []).filter(function(v) {
+      if (!cobPend(v) || !enFecha(v.FECHA)) return false;
+      if (F.est !== 'TODOS' && v.ESTADO_COBRO !== F.est) return false;
+      if (!q) return true;
+      var c = cobCli(v.CLIENTE);
+      return ((c ? c.NOMBRE : '') + ' ' + v.NRO_COMP).toLowerCase().indexOf(q) !== -1;
+    }).sort(function(a, b) { return a.FECHA - b.FECHA; });
+  }
+  return (_COB.COBROS || []).filter(function(c) {
+    if (!enFecha(c.FECHA)) return false;
+    var an = c.ESTADO === 'ANULADO';
+    if (F.est === 'OK' && an) return false; if (F.est === 'ANULADO' && !an) return false;
+    if (!q) return true;
+    var cl = cobCli(c.ID_CLIENTE);
+    return ((cl ? cl.NOMBRE : '') + ' ' + c.NRO_COBRO + ' ' + (c.DET || []).map(function(d) { return d.NRO_COMP; }).join(' ')).toLowerCase().indexOf(q) !== -1;
+  }).sort(function(a, b) { return b.FECHA - a.FECHA; });
+}
+function coblTabla() {
+  var tb = $id('cobl-body'), th = $id('cobl-head'); if (!tb || !_COB) return;
+  var pend = COBL_.f.ver === 'PEND', fil = coblFiltrar(), pags = Math.max(1, Math.ceil(fil.length / COBL_POR_PAG));
+  if (COBL_.pag > pags - 1) COBL_.pag = pags - 1; if (COBL_.pag < 0) COBL_.pag = 0;
+  var pg = fil.slice(COBL_.pag * COBL_POR_PAG, (COBL_.pag + 1) * COBL_POR_PAG);
+  th.innerHTML = pend ? '<tr><th>Fecha</th><th>Comprobante</th><th>Tipo</th><th>Cliente</th><th class="tr">Total</th><th class="tr">Debe</th><th>Estado</th><th>Acciones</th></tr>'
+    : '<tr><th>Fecha</th><th>Recibo</th><th>Cliente</th><th>Comprobantes que paga</th><th>Formas</th><th class="tr">Total</th><th>Estado</th><th>Acciones</th></tr>';
+  if (!pg.length) tb.innerHTML = '<tr><td colspan="8" class="tc tdim" style="padding:16px">' + (pend ? 'No hay comprobantes por cobrar con esos filtros.' : 'No hay cobros con esos filtros.') + '</td></tr>';
+  else if (pend) tb.innerHTML = pg.map(function(v) {
     var c = cobCli(v.CLIENTE);
-    return '<tr><td class="mono" style="font-size:12px">' + fmtD(v.FECHA) + '</td><td class="mono" style="font-size:11px">' + vEsc(v.NRO_COMP) + '</td><td><span class="badge b-blue" style="font-size:9px">' + (VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP) + '</span></td>' +
+    return '<tr><td class="mono" style="font-size:12px">' + fmtD(v.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + vEsc(v.NRO_COMP) + '</b></td><td><span class="badge b-blue" style="font-size:9px">' + vEsc(VTA_TIPO_TXT[v.TIPO_COMP] || v.TIPO_COMP) + '</span></td>' +
       '<td style="font-size:12px">' + vEsc(c ? c.NOMBRE : v.CLIENTE) + '</td><td class="mono tr">' + fmt(v.TOTAL) + '</td><td class="mono tr tred" style="font-weight:700">' + fmt(v.SALDO) + '</td>' +
-      '<td><span class="badge ' + (v.ESTADO_COBRO === 'PARCIAL' ? 'b-warn' : 'b-red') + '" style="font-size:9px">' + vEsc(v.ESTADO_COBRO) + '</span></td>' +
-      '<td><button class="btn btn-xs btn-g" onclick="cobrNuevoDesde(\'' + v.ID_VENTA + '\',\'' + v.CLIENTE + '\')"><i class="fas fa-dollar-sign"></i> Cobrar</button></td></tr>';
+      '<td><span class="badge ' + (v.ESTADO_COBRO === 'PARCIAL' ? 'b-warn' : 'b-red') + '" style="font-size:9px">' + (v.ESTADO_COBRO === 'PARCIAL' ? 'Cobrado en parte' : 'Sin cobrar') + '</span></td>' +
+      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" title="Ver el comprobante" onclick="vtaVerDetalle(\'' + v.ID_VENTA + '\')"><i class="fas fa-eye"></i></button> ' +
+      '<button class="btn btn-xs btn-s" title="Imprimir el comprobante" onclick="vtaImprimir(\'' + v.ID_VENTA + '\')"><i class="fas fa-print"></i></button> ' +
+      '<button class="btn btn-xs btn-g" title="Cobrar este comprobante" onclick="cobrNuevoDesde(\'' + v.ID_VENTA + '\',\'' + v.CLIENTE + '\')"><i class="fas fa-dollar-sign"></i> Cobrar</button></td></tr>';
   }).join('');
-}
-function cobrRefreshHist() {
-  var tb = $id('cobr-hist-body'), cnt = $id('cobr-hist-cnt'); if (!tb) return;
-  var q = (($id('flt-buscar-cobr') || {}).value || '').toLowerCase();
-  var fil = fechaFiltrar(_COB.COBROS || [], 'FECHA', ($id('flt-desde-cobr') || {}).value || '', ($id('flt-hasta-cobr') || {}).value || '')
-    .filter(function(c) { var cl = cobCli(c.ID_CLIENTE); return !q || ((cl ? cl.NOMBRE : '') + ' ' + c.NRO_COBRO + ' ' + c.DET.map(function(d) { return d.NRO_COMP; }).join(' ')).toLowerCase().indexOf(q) !== -1; });
-  if (cnt) cnt.textContent = fil.length;
-  tb.innerHTML = !fil.length ? '<tr><td colspan="8" class="tc tdim" style="padding:16px">Sin cobros en esas fechas.</td></tr>' : fil.map(function(c) {
+  else tb.innerHTML = pg.map(function(c) {
     var an = c.ESTADO === 'ANULADO', cl = cobCli(c.ID_CLIENTE);
-    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:11px">' + vEsc(c.NRO_COBRO) + '</td><td style="font-size:12px">' + vEsc(cl ? cl.NOMBRE : c.ID_CLIENTE) + '</td>' +
-      '<td style="font-size:11px">' + c.DET.map(function(d) { return vEsc(d.NRO_COMP); }).join(', ') + '</td><td style="font-size:11px">' + c.FORMAS.map(function(f) { return COB_FORMA_TXT[f.FORMA] || f.FORMA; }).join(' + ') + '</td>' +
-      '<td class="mono tr tgreen" style="font-weight:700">' + fmt(c.TOTAL) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'ANULADO' : 'OK') + '</span></td>' +
-      '<td style="white-space:nowrap"><button class="btn btn-xs btn-info" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button> <button class="btn btn-xs btn-s" title="Imprimir recibo" onclick="ccReciboImp(\'' + c.ID_COBRO + '\')"><i class="fas fa-print"></i></button>' + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrReimpPedir(\'' + c.ID_COBRO + '\')" title="Corregir a qué facturas se aplica"><i class="fas fa-random"></i></button>') + (an ? '' : ' <button class="btn btn-xs btn-s" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')" title="Anular"><i class="fas fa-ban"></i></button>') + '</td></tr>';
+    var dets = (c.DET || []).map(function(d) { return vEsc(d.NRO_COMP); }), apl = (c.DET || []).reduce(function(s, d) { return s + (+d.IMPORTE || 0); }, 0), fav = Math.round((c.TOTAL - apl) * 100) / 100;
+    var comp = (dets.length ? dets.slice(0, 3).join('<br>') + (dets.length > 3 ? '<div class="tdim" style="font-size:11px">y ' + (dets.length - 3) + ' más</div>' : '') : '<span class="tdim">A cuenta</span>') +
+      (!an && fav > 0.005 && dets.length ? '<div class="tdim" style="font-size:11px">' + fmt(fav) + ' a cuenta</div>' : '');
+    var acc = '<button class="btn btn-xs btn-info" title="Ver el cobro" onclick="cobrVerDetalle(\'' + c.ID_COBRO + '\')"><i class="fas fa-eye"></i></button> ' +
+      '<button class="btn btn-xs btn-s" title="Imprimir recibo" onclick="ccReciboImp(\'' + c.ID_COBRO + '\')"><i class="fas fa-print"></i></button>' +
+      (an ? '' : ' <button class="btn btn-xs btn-s" title="Corregir a qué facturas se aplica" onclick="cobrReimpPedir(\'' + c.ID_COBRO + '\')"><i class="fas fa-random"></i></button>') +
+      (an ? '' : ' <button class="btn btn-xs btn-d" title="Anular (vuelve todo atrás: la plata sale de la caja y las facturas quedan otra vez pendientes)" onclick="cobrAnularPedir(\'' + c.ID_COBRO + '\')"><i class="fas fa-ban"></i></button>');
+    return '<tr' + (an ? ' style="opacity:.55"' : '') + '><td class="mono" style="font-size:12px">' + fmtD(c.FECHA) + '</td><td class="mono" style="font-size:12px"><b>' + vEsc(c.NRO_COBRO) + '</b></td><td style="font-size:12px">' + vEsc(cl ? cl.NOMBRE : c.ID_CLIENTE) + '</td>' +
+      '<td style="font-size:11px">' + comp + '</td><td style="font-size:11px">' + (c.FORMAS || []).map(function(f) { return vEsc(COB_FORMA_TXT[f.FORMA] || f.FORMA); }).join(' + ') + '</td>' +
+      '<td class="mono tr tgreen" style="font-weight:700">' + fmt(c.TOTAL) + '</td><td><span class="badge ' + (an ? 'b-red' : 'b-green') + '" style="font-size:9px">' + (an ? 'Anulado' : 'Vigente') + '</span></td>' +
+      '<td style="white-space:nowrap">' + acc + '</td></tr>';
   }).join('');
+  var tot = fil.reduce(function(s, x) { return s + (pend ? x.SALDO : (x.ESTADO === 'ANULADO' ? 0 : x.TOTAL)); }, 0);
+  var nav = fil.length ? '<span class="tdim" style="font-size:12px">' + fil.length + (pend ? ' comprobante' + (fil.length === 1 ? '' : 's') + ' · deben ' : ' cobro' + (fil.length === 1 ? '' : 's') + ' · cobrado ') + '<b>' + fmt(tot) + '</b> · página ' + (COBL_.pag + 1) + ' de ' + pags + '</span>' +
+    '<span style="margin-left:auto;display:flex;gap:6px"><button class="btn btn-xs btn-s"' + (COBL_.pag <= 0 ? ' disabled' : '') + ' onclick="coblPag(-1)"><i class="fas fa-chevron-left"></i></button><button class="btn btn-xs btn-s"' + (COBL_.pag >= pags - 1 ? ' disabled' : '') + ' onclick="coblPag(1)"><i class="fas fa-chevron-right"></i></button></span>' : '';
+  $id('cobl-nav1').innerHTML = nav; $id('cobl-nav2').innerHTML = nav;
 }
+// Compatibilidad: otras partes del sistema llaman a estas dos para refrescar la pantalla
+function cobrRefreshPend() { coblTabla(); }
+function cobrRefreshHist() { coblTabla(); }
 // Saldo a favor del cliente: lo cobrado que todavía no está imputado a facturas (04/12/2026)
 function cobFavor(idCli) {
   return Math.round((_COB.COBROS || []).filter(function(c) { return String(c.ID_CLIENTE) === String(idCli) && c.ESTADO !== 'ANULADO'; })
