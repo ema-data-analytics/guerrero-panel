@@ -4045,7 +4045,7 @@ async function seedData() {
 </script><script>
 // ── Versión nueva: el celular a veces queda con la página vieja guardada. Se compara el número de versión publicado. ──
 // Sin sesión (pantalla de entrada): se recarga sola. Con sesión: aparece un aviso arriba para actualizar (hay que volver a entrar).
-var EMA_BUILD = '202612111617';
+var EMA_BUILD = '202612111623';
 function emaVersionNueva(cb) {
   if (EMA_BUILD.indexOf('__') === 0) return;
   // 1) Pregunta al servidor qué versión está publicada (no depende de la caché de la página)
@@ -11443,7 +11443,8 @@ function abmProdTipoChange(sel) {
 }
 
 async function renderABM(page) {
-  if (page === 'abm-servicios' || page === 'abm-insumos' || page === 'abm-productos') {
+  // 11/12/2026: insumos y servicios pasan al formato estándar (lista + «Nuevo» en ventana), como el resto de los datos maestros
+  if (page === 'abm-productos') {
     return renderABMInline(page);
   }
   var cfg = ABM_CONFIGS[page];
@@ -11462,6 +11463,11 @@ async function renderABM(page) {
       return cfg.cols.some(function(col){ return String(d[col]||'').toLowerCase().indexOf(bq)!==-1; });
     });
   }
+
+  // Estado (11/12/2026): por defecto solo los activos
+  var _estSel = $id('abm-est-' + page), estF = _estSel ? _estSel.value : 'ACT';
+  var _inact = function(d) { return d.ACTIVO === 0 || d.ACTIVO === '0' || d.ESTADO === 'INACTIVO'; };
+  if (estF === 'ACT') data = data.filter(function(d) { return !_inact(d); }); else if (estF === 'INA') data = data.filter(_inact);
 
   // Paginacion
   pagInit('abm_'+page, data, 50);
@@ -11498,7 +11504,8 @@ async function renderABM(page) {
     '</div>' +
     '<div class="content"><div class="card">' +
     '<div class="fbar">' +
-    '<input class="fi" style="width:280px" placeholder="Buscar..." id="abm-search-' + page + '" value="' + buscar + '"/>' +
+    '<input class="fi" style="width:280px" placeholder="Buscar..." id="abm-search-' + page + '" value="' + String(buscar).replace(/"/g, '&quot;') + '"/>' +
+    '<select class="fs" id="abm-est-' + page + '" style="width:150px">' + [['ACT', 'Activos'], ['INA', 'Dados de baja'], ['TODOS', 'Todos']].map(function(o) { return '<option value="' + o[0] + '"' + (estF === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
     '<span class="badge b-gray" style="margin-left:auto">' + data.length + ' registros</span>' +
     '</div>' +
     '<div class="fbar" id="pag-nav-abm_' + page + '" style="padding:6px 0"></div>' +
@@ -11506,7 +11513,8 @@ async function renderABM(page) {
     '</div></div>';
 
   $id('btn-abm-nuevo').addEventListener('click', function() { modalABM(page, null); });
-  $id('abm-search-'+page).addEventListener('input', function() { renderABM(page); });
+  $id('abm-search-'+page).addEventListener('input', function() { window._abmFoco = page; renderABM(page); });
+  $id('abm-est-'+page).addEventListener('change', function() { renderABM(page); });
 
   el.querySelectorAll('[data-key]').forEach(function(btn) {
     btn.addEventListener('click', function() { modalABM(btn.dataset.page, btn.dataset.key); });
@@ -11518,6 +11526,8 @@ async function renderABM(page) {
   // Navegacion paginacion
   window['_pagRender_abm_'+page] = function(){ renderABM(page); };
   pagNav('abm_'+page, null, window['_pagRender_abm_'+page]);
+  // 11/12/2026: al escribir en «Buscar» la lista se redibuja; el cursor vuelve al buscador para seguir escribiendo
+  var _si = $id('abm-search-' + page); if (window._abmFoco === page && _si) { _si.focus(); var _l = _si.value.length; try { _si.setSelectionRange(_l, _l); } catch (e) {} } window._abmFoco = null;
 }
 
 async function modalABM(page, keyVal) {
@@ -11532,6 +11542,7 @@ async function modalABM(page, keyVal) {
   _abmRecord = d;
   const isNew = !d;
 
+  if (page === 'abm-insumos' && !window._abmUnidadesMedida) window._abmUnidadesMedida = await ADB.getAll('m_unidades_medida');   // 11/12/2026: el formulario de insumos va en ventana
   let formHTML = buildABMForm(page, d);
 
   const m = showModal(
